@@ -2,7 +2,7 @@
 
 ## Overview
 
-DeathBan Pro is a Minecraft plugin that implements hardcore-style death penalties with configurable ban durations, escalating consequences, and optional shared lives for group play. Built for Spigot 1.21+ with Paper enhancements.
+DeathBan Pro is a Minecraft plugin that implements hardcore-style death penalties with configurable ban durations, escalating consequences, and optional shared lives for group play. The build in this repository targets Paper 26.3 on Java 25 with Kotlin 2.4.21. The Gradle sample below is the original sketch (`com.example`, Spigot 1.21) and is not the current build.
 
 ---
 

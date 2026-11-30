@@ -19,7 +19,7 @@ This guide covers building from source, development setup, running tests, and ex
 
 - **Java**: JDK 25. This build requires Java 25 and Paper 26.3. Java 21 / Minecraft 1.21 servers should use release v1.3.0-alpha.2
 - **Git**: Latest version
-- **Gradle**: 9.9.2 (included as wrapper; runs on Java 25)
+- **Gradle**: 9.9.3 (included as wrapper; runs on Java 25)
 - **Kotlin**: Managed by Gradle (no separate installation required)
 
 ### Verify Installation
@@ -77,7 +77,7 @@ ls -lh build/libs/
 ```
 build/
 ├── libs/
-│   └── DeathBanPro-1.0.0.jar          # Production JAR (dependencies included)
+│   └── DeathBanPro-2.1.0-alpha.1.jar  # Production JAR (dependencies included)
 ├── classes/
 │   └── kotlin/main/                   # Compiled Kotlin classes
 └── reports/
@@ -92,7 +92,7 @@ build/
 cp build/libs/DeathBanPro-*.jar ~/server/plugins/
 
 # Restart server to test
-# Server output should show: "DeathBan Pro v1.0.0 enabled!"
+# Server output should show: "DeathBan Pro v2.1.0-alpha.1 enabled!"
 ```
 
 ### Troubleshooting Builds
@@ -903,7 +903,7 @@ git log --oneline main..upstream/main
 
 ---
 
-**Last Updated:** Based on DeathBan Pro v1.0+  
-**Kotlin Version:** 1.9.22+  
-**Build Tool:** Gradle 8.0+  
-**Min Java:** 21 LTS or 25+
+**Last Updated:** DeathBan Pro 2.1.0-alpha.1 (2026-11-29)  
+**Kotlin Version:** 2.4.21  
+**Build Tool:** Gradle 9.9.3  
+**Min Java:** 25

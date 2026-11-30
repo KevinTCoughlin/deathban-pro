@@ -105,8 +105,8 @@ deathban.bypass        - Never get banned (default: op)
 
 [B]Requirements:[/B]
 [LIST]
-[*]Spigot or Paper 1.21+
-[*]Java 21+
+[*]Paper 26.3
+[*]Java 25. Java 21 and Minecraft 1.21 servers should use v1.3.0-alpha.2
 [/LIST]
 
 [HR][/HR]
@@ -162,7 +162,7 @@ theme: default
 
 [SPOILER="FAQ"]
 [B]Q: Does this work on Spigot?[/B]
-A: Yes! DeathBan Pro supports both Spigot and Paper 1.21+.
+A: The current build targets Paper 26.3 on Java 25. Java 21 and Minecraft 1.21 servers should use v1.3.0-alpha.2.
 
 [B]Q: What happens if the server crashes while banning someone?[/B]
 A: Critical ban changes are saved with atomic file replacement before consequences are shown. Persisted bans remain enforceable after restart. Keep backups; this is not a hardware power-loss guarantee.
@@ -251,8 +251,8 @@ v1.0.0 - Initial Release
 [*]Complete message customization
 [/LIST]
 
-[B]Supported Versions:[/B] Spigot/Paper 1.21+
-[B]Java Version:[/B] 21+
+[B]Supported Versions:[/B] Paper 26.3
+[B]Java Version:[/B] 25
 
 [URL='CHANGELOG_URL']Full Changelog[/URL]
 ```
