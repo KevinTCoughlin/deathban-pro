@@ -14,10 +14,10 @@ plugins {
 group = "dev.coughlin"
 version = providers.gradleProperty("version").getOrElse("2.1.0-alpha.1")
 
-// Paper API 26.3 build 258, verified stable on the Paper downloads API (2026-11-22).
+// Paper API 26.3 build 270, verified stable on the Paper downloads API (2026-11-29).
 // Includes build 241 (join no longer clamps health to base max) and build 255 (fire calls BlockSpreadEvent).
 // This plugin has no NMS, so it does not depend on the paperweight dev-bundle.
-val paperApi = "26.3.build.258-stable"
+val paperApi = "26.3.build.270-stable"
 
 repositories {
     mavenCentral()
@@ -25,7 +25,7 @@ repositories {
     maven("https://repo.extendedclip.com/releases/")
 }
 
-// Isolate detekt's Kotlin 2.4.10 parser from the project's Kotlin 2.4.20 compiler.
+// Isolate detekt's Kotlin 2.4.10 parser from the project's Kotlin 2.4.21 compiler.
 val detektCli =
     configurations.create("detektCli") {
         isCanBeConsumed = false
@@ -308,9 +308,9 @@ tasks {
         }
     }
 
-    // Gradle 9.9.2 runs on Java 25. Keep this aligned with gradle-wrapper.properties.
+    // Gradle 9.9.3 runs on Java 25. Keep this aligned with gradle-wrapper.properties.
     wrapper {
-        version = "9.9.2"
+        version = "9.9.3"
         distributionType = Wrapper.DistributionType.BIN
         validateDistributionUrl = true
     }

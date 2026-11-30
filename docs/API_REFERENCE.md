@@ -817,6 +817,6 @@ fun setupDeathBanIntegration() {
 
 ---
 
-**Last Updated:** Based on DeathBan Pro v1.0+  
-**Kotlin Version:** 1.9.22+  
-**Minecraft:** 1.21+
+**Last Updated:** DeathBan Pro 2.1.0-alpha.1 (2026-11-29)  
+**Kotlin Version:** 2.4.21  
+**Minecraft:** Paper 26.3, Java 25
