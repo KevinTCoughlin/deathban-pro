@@ -298,6 +298,8 @@ class DeathBanPlugin : JavaPlugin() {
             val player = server.getPlayer(uuid)
             if (player != null && player.isOnline) {
                 val data = dataManager.get(uuid)
+                // The 60-tick kick did not survive the crash. Kick the ban that was already
+                // saved. Do not apply another one: an active currentBan is the ban to enforce.
                 if (data?.isBanned() == true) {
                     player.kick(messages.getKickMessage(data.currentBan!!), PlayerKickEvent.Cause.PLUGIN)
                 }

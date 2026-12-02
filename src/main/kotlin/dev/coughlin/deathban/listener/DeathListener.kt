@@ -78,6 +78,15 @@ class DeathListener(
         player: Player,
         event: PlayerDeathEvent,
     ) {
+        // The kick for this ban is still pending. Another death in that delay, such as
+        // instant respawn into the same hazard, must not raise the offense, debit a shared
+        // life, restart the window, or append history. Leaving currentBan unchanged keeps
+        // the scheduled kick. An expired ban is not active, so that death is scored normally.
+        if (dataManager.get(player.uniqueId)?.isBanned() == true) {
+            debug("${player.name} already has an active ban, skipping")
+            return
+        }
+
         // Penalties run only from this death event. Build 228 reports in-fire damage as a
         // block damage event, which is still just lastDamageCause on the one death.
         // A second damage listener would charge that same fatal hit again.
