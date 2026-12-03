@@ -152,7 +152,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .paper-runtime
-          key: paper-26.3-build-270
+          key: paper-26.3-build-273
 
       - name: Boot Paper 26.3 with the plugin
         env:

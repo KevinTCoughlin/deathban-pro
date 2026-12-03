@@ -37,11 +37,11 @@ jobs:
             echo 'PR-Agent is configured but inactive: add the PR_AGENT_OPENAI_KEY repository secret to enable model-backed reviews.' >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # v0.50.0 github_action image. Digest matches Docker Hub tag 0.50.0-github_action.
+      # v0.51.0 github_action image. Digest matches Docker Hub tag 0.51.0-github_action.
       # No checkout: this job never executes pull-request source code.
       - name: Review Minecraft plugin changes
         if: steps.credentials.outputs.configured == 'true'
-        uses: docker://pragent/pr-agent@sha256:548e894a88071180832b2f4233f734d0acd0db1a879e2fcbaa70bac8b8372ebe
+        uses: docker://pragent/pr-agent@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd
         env:
           OPENAI_KEY: ${{ secrets.PR_AGENT_OPENAI_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -57,7 +57,7 @@ jobs:
           GITHUB_ACTION_CONFIG.PR_ACTIONS: '["opened", "reopened", "synchronize", "ready_for_review"]'
           GITHUB_ACTION_CONFIG.HANDLE_PUSH_TRIGGER: 'true'
           GITHUB_ACTION_CONFIG.PUSH_COMMANDS: '["/review"]'
-          GITHUB_ACTION_CONFIG.FAIL_ON_TOOL_ERRORS: 'true'
+          GITHUB_ACTION_CONFIG.FAIL_ON_COMMAND_ERRORS: 'true'
           PR_REVIEWER.PERSISTENT_COMMENT: 'true'
           PR_REVIEWER.ENABLE_REVIEW_LABELS_SECURITY: 'false'
           PR_REVIEWER.ENABLE_REVIEW_LABELS_EFFORT: 'false'

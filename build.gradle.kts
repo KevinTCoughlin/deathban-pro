@@ -14,10 +14,10 @@ plugins {
 group = "dev.coughlin"
 version = providers.gradleProperty("version").getOrElse("2.1.0-alpha.1")
 
-// Paper API 26.3 build 270, verified stable on the Paper downloads API (2026-11-29).
+// Paper API 26.3 build 273, verified stable on the Paper Fill API (2026-12-03).
 // Includes build 241 (join no longer clamps health to base max) and build 255 (fire calls BlockSpreadEvent).
 // This plugin has no NMS, so it does not depend on the paperweight dev-bundle.
-val paperApi = "26.3.build.270-stable"
+val paperApi = "26.3.build.273-stable"
 
 repositories {
     mavenCentral()
