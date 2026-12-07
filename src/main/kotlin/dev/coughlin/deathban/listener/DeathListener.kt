@@ -161,8 +161,9 @@ class DeathListener(
             val pool = manager.getPoolForPlayer(player.uniqueId) ?: manager.getGlobalPool()
             player.sendMessage(messages.getLifeConsumed(pool.lives, pool.maxLives))
 
-            // Warn if pool is getting low
-            if (pool.lives == 1) {
+            // Warn if pool is getting low. The pool counts lives still to spend, and a
+            // death bans only once it is empty, so an empty pool is the final life.
+            if (pool.lives == 0) {
                 player.sendMessage(messages.getWarningFinalLife())
             } else if (pool.lives <= 3) {
                 player.sendMessage(messages.getWarningNearLimit(pool.lives))
