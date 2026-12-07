@@ -85,6 +85,7 @@ Applies an individual ban to a player with escalating duration.
 **Side Effects:**
 
 - Sets `data.currentBan` with calculated duration
+- Clears `data.deaths`: the deaths that reached the threshold are spent, so a returning player has the full `max-deaths` again. The offense level, not the death list, escalates repeat bans
 - Commits a snapshot synchronously before publishing the ban or displaying effects; an I/O failure throws before those consequences
 - Shows title and plays sound/particles based on theme
 - Kicks player after respawn animation
@@ -111,7 +112,8 @@ Applies a ban in shared mode when the pool is empty.
 
 **Side Effects:**
 
-- Creates BanRecord with `sharedLivesEmptyPoolBan` duration
+- Creates BanRecord with `sharedLivesEmptyPoolBan` duration and the id of the pool that ran out (the player's team pool, else `global`)
+- The kick message's `BanContext.poolLives` and `poolMax` describe that same pool
 - Commits the ban synchronously before effects or the scheduled kick
 - Shows theme effects and messages
 - Kicks player after respawn

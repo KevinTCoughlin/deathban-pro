@@ -3,12 +3,16 @@ package dev.coughlin.deathban.manager
 import dev.coughlin.deathban.DeathBanPlugin
 import dev.coughlin.deathban.config.Messages
 import dev.coughlin.deathban.config.Settings
+import dev.coughlin.deathban.data.DeathRecord
+import dev.coughlin.deathban.data.LocationData
 import dev.coughlin.deathban.data.PlayerDataManager
+import dev.coughlin.deathban.theme.BanContext
 import dev.coughlin.deathban.theme.DefaultTheme
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
+import io.mockk.spyk
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import net.kyori.adventure.text.Component
@@ -40,6 +44,7 @@ class BanManagerTest {
     lateinit var tempDir: File
 
     private lateinit var manager: BanManager
+    private lateinit var plugin: DeathBanPlugin
     private lateinit var dataManager: PlayerDataManager
     private lateinit var player: Player
     private lateinit var kick: Runnable
@@ -54,7 +59,7 @@ class BanManagerTest {
             kick = secondArg()
             mockk(relaxed = true)
         }
-        val plugin = mockk<DeathBanPlugin>(relaxed = true)
+        plugin = mockk(relaxed = true)
         every { plugin.themeManager.getActiveTheme() } returns DefaultTheme()
         val config = YamlConfiguration()
         config.set("theme-sounds", false)
@@ -214,6 +219,51 @@ class BanManagerTest {
         assertTrue(dataManager.get(player.uniqueId)!!.isBanned())
         assertFailsWith<IOException> { manager.reset(player.uniqueId) }
         assertTrue(dataManager.get(player.uniqueId)!!.isBanned())
+    }
+
+    @Test
+    fun `ban spends the deaths that triggered it`() {
+        val data = dataManager.getOrCreate(player.uniqueId)
+        repeat(3) {
+            data.deaths.add(DeathRecord(Instant.now(), "world", "LAVA", location = LocationData(0.0, 64.0, 0.0)))
+        }
+        data.offenseLevel = 1
+
+        manager.applyBan(player, data, "LAVA")
+
+        // Left in place, these three would still be in the 24h window when a one-hour
+        // ban ends, and the player's next death would ban them again.
+        val reloaded = PlayerDataManager(tempDir, Logger.getAnonymousLogger()).get(player.uniqueId)!!
+        assertTrue(data.deaths.isEmpty())
+        assertTrue(reloaded.deaths.isEmpty())
+        assertEquals(3, OffenseManager(Settings(YamlConfiguration())).getRemainingLives(reloaded))
+        assertEquals(1, reloaded.offenseLevel)
+        assertEquals(
+            "LAVA",
+            reloaded.history
+                .single()
+                .ban!!
+                .deathCause,
+        )
+    }
+
+    @Test
+    fun `shared ban kick message counts the player's own pool`() {
+        val shared = SharedLivesManager(File(tempDir, "shared"), Logger.getAnonymousLogger(), 5, 10)
+        shared.createTeamPool("red", player.uniqueId)
+        shared.setLives("red", 0)
+        every { plugin.sharedLivesManager } returns shared
+        val theme = spyk(DefaultTheme())
+        every { plugin.themeManager.getActiveTheme() } returns theme
+
+        manager.applySharedBan(player, "FALL")
+
+        val context = slot<BanContext>()
+        verify(exactly = 1) { theme.getKickMessage(capture(context)) }
+        assertEquals(0, context.captured.poolLives)
+        assertEquals(10, context.captured.poolMax)
+        assertEquals(5, shared.getGlobalPool().lives)
+        assertEquals("red", dataManager.get(player.uniqueId)!!.currentBan!!.poolId)
     }
 
     private fun blockRecordWrite() {

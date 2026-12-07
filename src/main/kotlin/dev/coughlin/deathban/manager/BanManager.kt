@@ -41,14 +41,19 @@ class BanManager(
                 deathCause = deathCause,
             )
 
+        // The ban spends the deaths that reached the threshold. Left in place they would
+        // still be in the window when a short ban ends, and the next death would ban again.
+        // The offense level is what escalates repeat bans; history keeps the cause.
         val committed =
             data.snapshot().also {
                 it.clearExpiredBan()
                 it.currentBan = ban
                 it.recordHistory("BANNED", ban)
+                it.deaths.clear()
             }
         dataManager.save(committed)
         data.currentBan = ban
+        data.deaths.clear()
         totalBansIssued.incrementAndGet()
 
         val theme = plugin.themeManager.getActiveTheme()
@@ -96,13 +101,15 @@ class BanManager(
     ) {
         val duration = settings.sharedLivesEmptyPoolBan
         val now = Instant.now()
+        // The pool that ran out: the player's team, or the global pool, as consumeLife chose.
+        val pool = plugin.sharedLivesManager?.let { it.getPoolForPlayer(player.uniqueId) ?: it.getGlobalPool() }
 
         val ban =
             BanRecord(
                 startTime = now,
                 endTime = now.plus(duration),
                 offenseLevel = 0, // Not used in shared mode
-                poolId = plugin.sharedLivesManager?.getPoolForPlayer(player.uniqueId)?.id ?: "global",
+                poolId = pool?.id ?: "global",
                 deathCause = deathCause,
             )
 
@@ -141,7 +148,6 @@ class BanManager(
         }
 
         // Build context for kick message
-        val pool = plugin.sharedLivesManager?.getGlobalPool()
         val context =
             BanContext(
                 playerName = player.name,
