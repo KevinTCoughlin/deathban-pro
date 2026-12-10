@@ -266,4 +266,30 @@ class SharedLivesManagerTest {
         val manager2 = createManager()
         assertEquals(9, manager2.getGlobalPool().lives)
     }
+
+    @Test
+    fun `an unparseable pools file is kept aside and the default pool is used`() {
+        File(tempDir, "shared-lives.yml").writeText("global:\n  lives: !5\n")
+
+        val manager = createManager(defaultLives = 10)
+
+        assertEquals(10, manager.getPool(SharedLivesPool.GLOBAL_POOL_ID)!!.lives)
+        assertTrue(tempDir.listFiles { f -> f.name.startsWith("shared-lives.yml.corrupt-") }!!.isNotEmpty())
+    }
+
+    @Test
+    fun `saved pools take the configured maximum and are clamped to it`() {
+        File(tempDir, "shared-lives.yml").writeText(
+            "global:\n  lives: 999\n  max-lives: 20\nlow:\n  lives: -5\n  max-lives: -1\n",
+        )
+
+        val manager = createManager(maxLives = 5)
+
+        val global = manager.getPool(SharedLivesPool.GLOBAL_POOL_ID)!!
+        assertEquals(5, global.lives)
+        assertEquals(5, global.maxLives)
+        val low = manager.getPool("low")!!
+        assertEquals(0, low.lives)
+        assertEquals(5, low.maxLives)
+    }
 }

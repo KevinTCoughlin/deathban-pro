@@ -7,6 +7,11 @@ import java.time.format.DateTimeFormatter
 
 object TimeUtil {
     private val durationPattern = Regex("([1-9]\\d*)([smhdw])")
+
+    // Durations are added to the current time, and Instant ends at year 1e9:
+    // 400000000000d parsed, then every ban that used it threw. 100,000 years
+    // still allows "effectively permanent" values such as 999999h.
+    private val maxDuration = Duration.ofDays(36_524_250)
     private val formatter =
         DateTimeFormatter
             .ofPattern("MMM d, yyyy h:mm a")
@@ -21,18 +26,21 @@ object TimeUtil {
             match.groupValues[1].toLongOrNull()
                 ?: throw IllegalArgumentException("Duration is too large: $input")
 
-        return try {
-            when (match.groupValues[2][0]) {
-                's' -> Duration.ofSeconds(number)
-                'm' -> Duration.ofMinutes(number)
-                'h' -> Duration.ofHours(number)
-                'd' -> Duration.ofDays(number)
-                'w' -> Duration.ofDays(Math.multiplyExact(number, 7))
-                else -> error("Unreachable duration unit")
+        val duration =
+            try {
+                when (match.groupValues[2][0]) {
+                    's' -> Duration.ofSeconds(number)
+                    'm' -> Duration.ofMinutes(number)
+                    'h' -> Duration.ofHours(number)
+                    'd' -> Duration.ofDays(number)
+                    'w' -> Duration.ofDays(Math.multiplyExact(number, 7))
+                    else -> error("Unreachable duration unit")
+                }
+            } catch (e: ArithmeticException) {
+                throw IllegalArgumentException("Duration is too large: $input", e)
             }
-        } catch (e: ArithmeticException) {
-            throw IllegalArgumentException("Duration is too large: $input", e)
-        }
+        require(duration <= maxDuration) { "Duration is too large: $input; the limit is 100000 years" }
+        return duration
     }
 
     fun formatDuration(duration: Duration): String {

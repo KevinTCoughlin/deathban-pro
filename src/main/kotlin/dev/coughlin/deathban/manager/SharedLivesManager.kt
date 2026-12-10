@@ -2,6 +2,7 @@ package dev.coughlin.deathban.manager
 
 import dev.coughlin.deathban.data.AtomicFileWriter
 import dev.coughlin.deathban.data.SharedLivesPool
+import dev.coughlin.deathban.data.YamlFiles
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.plugin.Plugin
 import java.io.File
@@ -255,7 +256,8 @@ class SharedLivesManager(
     }
 
     private fun load() {
-        if (!poolsFile.exists()) {
+        val config = if (poolsFile.exists()) YamlFiles.read(poolsFile, logger) else null
+        if (config == null) {
             // Create default global pool
             pools[SharedLivesPool.GLOBAL_POOL_ID] =
                 SharedLivesPool(
@@ -267,14 +269,14 @@ class SharedLivesManager(
             return
         }
 
-        val config = YamlConfiguration.loadConfiguration(poolsFile)
-
         config.getKeys(false).forEach { id ->
+            // The configured maximum, not the one saved with the pool: it is
+            // saved for reference only, and a changed max-lives must apply.
             val pool =
                 SharedLivesPool(
                     id = id,
-                    lives = config.getInt("$id.lives", defaultLives),
-                    maxLives = config.getInt("$id.max-lives", maxLives),
+                    lives = config.getInt("$id.lives", defaultLives).coerceIn(0, maxOf(maxLives, 0)),
+                    maxLives = maxLives,
                 )
 
             config.getStringList("$id.members").forEach { uuidStr ->

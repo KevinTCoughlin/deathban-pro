@@ -201,7 +201,7 @@ class PlayerDataManager(
         val file = getPlayerFile(uuid)
         if (!file.exists()) return null
 
-        val config = YamlConfiguration.loadConfiguration(file)
+        val config = YamlFiles.read(file, logger) ?: return null
         val data = PlayerData(uuid)
 
         data.offenseLevel = config.getInt("offense-level", 0)
@@ -351,7 +351,7 @@ class PlayerDataManager(
 
     private fun loadPendingBans() {
         if (!pendingBansFile.exists()) return
-        val config = YamlConfiguration.loadConfiguration(pendingBansFile)
+        val config = YamlFiles.read(pendingBansFile, logger) ?: return
         config
             .getStringList("pending")
             .mapNotNull { runCatching { UUID.fromString(it) }.getOrNull() }
