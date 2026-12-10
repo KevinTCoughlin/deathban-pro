@@ -5,6 +5,7 @@ import org.junit.jupiter.api.assertThrows
 import java.time.Duration
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class TimeUtilTest {
@@ -99,5 +100,15 @@ class TimeUtilTest {
         val formatted = TimeUtil.formatInstant(instant)
         assertTrue(formatted.contains("2024"))
         assertTrue(formatted.contains("15"))
+    }
+
+    @Test
+    fun `parseDuration rejects durations that cannot be added to now`() {
+        for (input in listOf("400000000000d", "60000000000w", "100000000000000000s")) {
+            val error = assertFailsWith<IllegalArgumentException> { TimeUtil.parseDuration(input) }
+            assertTrue(error.message!!.contains("too large"), input)
+        }
+        // The documented "effectively permanent" value still parses.
+        assertEquals(Duration.ofHours(999999), TimeUtil.parseDuration("999999h"))
     }
 }

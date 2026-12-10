@@ -233,4 +233,26 @@ class PlayerDataManagerTest {
         manager.removePendingBan(uuid)
         assertTrue(manager.getPendingBans().isEmpty())
     }
+
+    @Test
+    fun `an unparseable player file is kept aside rather than read as an empty record`() {
+        val uuid = UUID.randomUUID()
+        val file = File(tempDir, "players/$uuid.yml").apply { parentFile.mkdirs() }
+        val original = "offense-level: 3\ncurrent-ban:\n  start-time: '${Instant.now()}'\n\toffense-level: 3\n"
+        file.writeText(original)
+
+        assertNull(createManager().get(uuid))
+        val kept = file.parentFile.listFiles { f -> f.name.startsWith("$uuid.yml.corrupt-") }!!
+        assertEquals(1, kept.size)
+        assertEquals(original, kept[0].readText())
+    }
+
+    @Test
+    fun `a YAML tag in a player or pending-bans file does not throw`() {
+        val uuid = UUID.randomUUID()
+        File(tempDir, "players/$uuid.yml").apply { parentFile.mkdirs() }.writeText("offense-level: 3\ndeath-cause: !FALL\n")
+        File(tempDir, "pending-bans.yml").writeText("pending: [!x y]\n")
+
+        assertNull(createManager().get(uuid))
+    }
 }
