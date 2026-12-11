@@ -1,7 +1,7 @@
 FROM mcr.microsoft.com/devcontainers/java:25-noble
 
 # Install Gradle
-ARG GRADLE_VERSION=9.9.3
+ARG GRADLE_VERSION=9.9.4
 RUN curl -fsSL https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip -o /tmp/gradle.zip \
     && unzip -d /opt /tmp/gradle.zip \
     && rm /tmp/gradle.zip \

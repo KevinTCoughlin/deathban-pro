@@ -7,7 +7,7 @@ Thank you for your interest in contributing to DeathBan Pro! This document provi
 ### Prerequisites
 
 - JDK 25 (required). Java 21 cannot build or run this version; Minecraft 1.21 servers should use release v1.3.0-alpha.2
-- Gradle 9.9.3 (wrapper included)
+- Gradle 9.9.4 (wrapper included)
 - A Paper 26.3 server for testing (the devcontainer uses build 273)
 
 ### Setting Up Development Environment

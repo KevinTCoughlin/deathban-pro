@@ -308,9 +308,11 @@ tasks {
         }
     }
 
-    // Gradle 9.9.3 runs on Java 25. Keep this aligned with gradle-wrapper.properties.
+    // Gradle 9.9.4 runs on Java 25. Keep this aligned with gradle-wrapper.properties.
+    // gradleVersion is the wrapper pin. Assigning `version` here sets the project version.
     wrapper {
-        version = "9.9.3"
+        gradleVersion = "9.9.4"
+        distributionSha256Sum = "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b"
         distributionType = Wrapper.DistributionType.BIN
         validateDistributionUrl = true
     }
