@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Boot a headless Paper 26.3 server with the built plugin and require a clean enable.
+# Boot a headless Paper 26.4 server with the built plugin and require a clean enable.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PAPER_VERSION="${PAPER_VERSION:-26.3}"
-PAPER_BUILD="${PAPER_BUILD:-273}"
+PAPER_VERSION="${PAPER_VERSION:-26.4}"
+PAPER_BUILD="${PAPER_BUILD:-62}"
 USER_AGENT="${PAPER_USER_AGENT:-deathban-pro-smoke/2.0 (https://github.com/KevinTCoughlin/deathban-pro)}"
 STARTUP_TIMEOUT="${PAPER_SMOKE_TIMEOUT:-150}"
 

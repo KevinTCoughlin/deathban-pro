@@ -152,9 +152,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .paper-runtime
-          key: paper-26.3-build-273
+          key: paper-26.4-build-62
 
-      - name: Boot Paper 26.3 with the plugin
+      - name: Boot Paper 26.4 with the plugin
         env:
           PAPER_SMOKE_DIR: ${{ github.workspace }}/.paper-runtime
         run: bash scripts/paper-smoke.sh
