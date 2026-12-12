@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Technical
 
+- CI joins a Paper 26.3 server with a headless protocol client (`scripts/e2e/run.sh`) and checks the death-ban title, kick, login denial, return message, a MiniMessage value, and config errors on reload and at startup.
 - Kotlin compilation treats all warnings, including Paper deprecations, as errors.
 
 ## [Unreleased]
