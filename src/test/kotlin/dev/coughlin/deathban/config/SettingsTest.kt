@@ -173,15 +173,38 @@ class SettingsTest {
     fun `failed reload keeps the previous configuration`() {
         val config = YamlConfiguration()
         config.set("mode", "shared")
-        assertEquals(BanMode.SHARED, reloadSettings(config) { }.mode)
+        assertEquals(BanMode.SHARED, reloadSettings({ config }) { }.mode)
 
         val error =
             assertThrows<IllegalArgumentException> {
-                reloadSettings(config) { config.set("mode", "typo") }
+                reloadSettings({ config }) { config.set("mode", "typo") }
             }
         assertTrue(error.message!!.contains("individual"))
         assertEquals("shared", config.getString("mode"))
         assertEquals(BanMode.SHARED, Settings(config).mode)
+    }
+
+    // JavaPlugin.reloadConfig does not update the configuration object. It makes a new one.
+    @Test
+    fun `reload reads the configuration object the reload made`() {
+        var current = YamlConfiguration().apply { set("mode", "individual") }
+        val settings =
+            reloadSettings({ current }) {
+                current = YamlConfiguration().apply { set("mode", "shared") }
+            }
+        assertEquals(BanMode.SHARED, settings.mode)
+    }
+
+    @Test
+    fun `failed reload restores the configuration object the reload made`() {
+        var current = YamlConfiguration().apply { set("mode", "shared") }
+        assertThrows<IllegalArgumentException> {
+            reloadSettings({ current }) {
+                current = YamlConfiguration().apply { set("mode", "typo") }
+            }
+        }
+        assertEquals("shared", current.getString("mode"))
+        assertEquals(BanMode.SHARED, reloadSettings({ current }) { }.mode)
     }
 
     @Test
