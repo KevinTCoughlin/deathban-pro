@@ -128,10 +128,19 @@ jobs:
           if-no-files-found: error
 
   smoke:
-    name: Paper startup
+    name: Paper startup (${{ matrix.paper.version }})
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        paper:
+          # The stable build the plugin is compiled and released against.
+          - { version: '26.3', build: '273' }
+          # Paper marks every 26.4 build ALPHA so far. This leg only checks
+          # that the same jar still enables there; nothing is built against it.
+          - { version: '26.4', build: '62' }
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -152,11 +161,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .paper-runtime
-          key: paper-26.3-build-273
+          key: paper-${{ matrix.paper.version }}-build-${{ matrix.paper.build }}
 
-      - name: Boot Paper 26.3 with the plugin
+      - name: Boot Paper ${{ matrix.paper.version }} with the plugin
         env:
           PAPER_SMOKE_DIR: ${{ github.workspace }}/.paper-runtime
+          PAPER_VERSION: ${{ matrix.paper.version }}
+          PAPER_BUILD: ${{ matrix.paper.build }}
         run: bash scripts/paper-smoke.sh
 
   lint:

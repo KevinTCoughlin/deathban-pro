@@ -70,7 +70,7 @@ docs: update README with new commands
 - Write unit tests for new functionality
 - Ensure all tests pass before submitting PR
 - Manual test on a Minecraft server when possible
-- `bash scripts/paper-smoke.sh` boots Paper 26.3 build 273 with the built jar and checks that the plugin enables. CI runs the same script.
+- `bash scripts/paper-smoke.sh` boots Paper 26.3 build 273 with the built jar and checks that the plugin enables. CI runs the same script, and runs it again on Paper 26.4 build 62, which Paper marks ALPHA. To do that locally: `PAPER_VERSION=26.4 PAPER_BUILD=62 bash scripts/paper-smoke.sh`.
 
 ## Submitting Changes
 

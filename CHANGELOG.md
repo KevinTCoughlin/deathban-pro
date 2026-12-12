@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional built-in PlaceholderAPI expansion for lives, offenses, remaining ban time, teams, and pool capacity.
 - Plain-language marketing copy emphasizing the free, open-source MIT license and practical admin features.
 
+### Technical
+
+- CI boots the built jar on Paper 26.4 build 62 as well as 26.3 build 273 and requires the plugin to enable on both. Paper marks 26.4 ALPHA, so the plugin is still compiled, tested, and released against Paper API `26.3.build.273-stable`. `scripts/paper-smoke.sh` takes `PAPER_VERSION` and `PAPER_BUILD` for the same check locally.
+
 ### Fixed
 
 - A death while a ban is already active no longer starts another ban. Respawning during the 60-tick kick, such as instant respawn into lava, keeps the original offense level, shared-life pool, ban window, and single BANNED history entry. The kick already scheduled for that ban still runs. Crash recovery still kicks a ban saved before shutdown and does not apply a new one.

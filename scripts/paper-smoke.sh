@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Boot a headless Paper 26.3 server with the built plugin and require a clean enable.
+# Boot a headless Paper server with the built plugin and require a clean enable.
+# Defaults to Paper 26.3 build 273, the stable build the plugin is compiled against.
+# PAPER_VERSION and PAPER_BUILD pick another, for example 26.4 build 62 (alpha).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
