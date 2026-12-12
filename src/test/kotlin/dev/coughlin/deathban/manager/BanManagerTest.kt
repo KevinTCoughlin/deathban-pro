@@ -65,7 +65,13 @@ class BanManagerTest {
         config.set("theme-sounds", false)
         config.set("theme-particles", false)
         dataManager = PlayerDataManager(tempDir, Logger.getLogger("BanManagerTest"))
-        manager = BanManager(plugin, Settings(config), mockk<Messages>(relaxed = true), dataManager)
+        // messages.yml as shipped: nothing edited, so the theme supplies the ban text.
+        val messages = mockk<Messages>(relaxed = true)
+        every { messages.editedBanTitle() } returns null
+        every { messages.editedBanSubtitle(any()) } returns null
+        every { messages.editedKickMessage(any()) } returns null
+        every { messages.editedSharedLivesKickMessage(any(), any()) } returns null
+        manager = BanManager(plugin, Settings(config), messages, dataManager)
         player = mockk(relaxed = true)
         every { player.uniqueId } returns UUID.randomUUID()
         every { player.isOnline } returns true

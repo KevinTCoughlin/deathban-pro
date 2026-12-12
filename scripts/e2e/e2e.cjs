@@ -6,8 +6,9 @@
 //
 // It checks what a player's client is sent: the death-ban title and its
 // timings, the kick, the login denial while banned, the return title and
-// message (once each), a MiniMessage value in messages.yml, and the reply to
-// a reload of a config.yml with several bad values.
+// message (once each), a MiniMessage value in messages.yml, a ban title
+// changed in messages.yml, and the reply to a reload of a config.yml with
+// several bad values.
 
 const fs = require('fs')
 const net = require('net')
@@ -223,7 +224,7 @@ function escapeRegex(text) {
 }
 
 // Kill the player, and check the title and the kick that follow.
-async function dieAndGetBanned(session, label, { offense, duration }) {
+async function dieAndGetBanned(session, label, { offense, duration, wantTitle = '<red+bold>YOU DIED' }) {
   const start = Date.now()
   const reply = await rcon(`kill ${NAME}`)
   check(`${label}: the server killed the player`, reply.includes('Killed'), reply)
@@ -233,11 +234,7 @@ async function dieAndGetBanned(session, label, { offense, duration }) {
     'the death-ban title',
   )
   const title = session.packet('set_title_text', start)
-  check(
-    `${label}: title is red bold YOU DIED`,
-    styled(title.data.text) === '<red+bold>YOU DIED',
-    styled(title.data.text),
-  )
+  check(`${label}: title is ${wantTitle}`, styled(title.data.text) === wantTitle, styled(title.data.text))
   const subtitle = styled(session.packet('set_title_subtitle', start).data.text)
   check(
     `${label}: subtitle is gray "Banned for" and a yellow ${duration}`,
@@ -383,8 +380,20 @@ async function main() {
   check('good reload: it is accepted', reloaded.includes('Configuration reloaded'), JSON.stringify(reloaded))
   await waitOutBan()
   session = await returnsOnce('second return (MiniMessage title)')
-  session.bot.quit()
-  await session.until(() => session.state.ended, 'the client to leave')
+
+  // 7. A ban.title changed in messages.yml replaces the theme's title. The
+  //    subtitle and the kick, unchanged in the file, still come from the theme.
+  const legacyBanTitle = 'title: "&c&lYOU DIED"'
+  const edited = fs.readFileSync(messagesFile, 'utf8')
+  if (!edited.includes(legacyBanTitle)) throw new Error('messages.yml has no legacy ban title to replace')
+  fs.writeFileSync(messagesFile, edited.replace(legacyBanTitle, 'title: "<gold><bold>GAME OVER"'))
+  const again = await rcon('deathban reload')
+  check('reload with a changed ban.title: it is accepted', again.includes('Configuration reloaded'), JSON.stringify(again))
+  await dieAndGetBanned(session, 'third ban, with ban.title changed', {
+    offense: 3,
+    duration,
+    wantTitle: '<gold+bold>GAME OVER',
+  })
 }
 
 main()

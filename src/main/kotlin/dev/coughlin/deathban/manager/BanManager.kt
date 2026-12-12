@@ -61,8 +61,9 @@ class BanManager(
         // Show title
         player.showTitle(
             ColorUtil.title(
-                theme.getBanTitle(),
-                theme.getBanSubtitle(TimeUtil.formatDuration(duration)),
+                messages.editedBanTitle() ?: ColorUtil.component(theme.getBanTitle()),
+                messages.editedBanSubtitle(duration)
+                    ?: ColorUtil.component(theme.getBanSubtitle(TimeUtil.formatDuration(duration))),
             ),
         )
 
@@ -90,7 +91,11 @@ class BanManager(
             )
 
         // Resolve the player again after the respawn delay. The death-screen entity can be gone.
-        scheduleKick(player.uniqueId, ban, ColorUtil.component(theme.getKickMessage(context)))
+        scheduleKick(
+            player.uniqueId,
+            ban,
+            messages.editedKickMessage(ban) ?: ColorUtil.component(theme.getKickMessage(context)),
+        )
 
         plugin.logger.info("Banned ${player.name} for ${TimeUtil.formatDuration(duration)} (offense level ${data.offenseLevel})")
     }
@@ -128,8 +133,9 @@ class BanManager(
         // Show title
         player.showTitle(
             ColorUtil.title(
-                theme.getBanTitle(),
-                theme.getBanSubtitle(TimeUtil.formatDuration(duration)),
+                messages.editedBanTitle() ?: ColorUtil.component(theme.getBanTitle()),
+                messages.editedBanSubtitle(duration)
+                    ?: ColorUtil.component(theme.getBanSubtitle(TimeUtil.formatDuration(duration))),
             ),
         )
 
@@ -160,7 +166,12 @@ class BanManager(
                 poolMax = pool?.maxLives ?: 0,
             )
 
-        scheduleKick(player.uniqueId, ban, ColorUtil.component(theme.getKickMessage(context)))
+        scheduleKick(
+            player.uniqueId,
+            ban,
+            messages.editedSharedLivesKickMessage(duration, context.returnTime)
+                ?: ColorUtil.component(theme.getKickMessage(context)),
+        )
 
         plugin.logger.info("Banned ${player.name} for ${TimeUtil.formatDuration(duration)} (shared pool empty)")
     }

@@ -8,6 +8,7 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -77,5 +78,54 @@ class MessagesTest {
         val file = File(tempDir, "messages.yml")
         file.writeText(yaml)
         return Messages(file)
+    }
+
+    @Test
+    fun `unchanged ban text leaves the theme in charge`() {
+        val file = File(tempDir, "messages.yml")
+        file.writeText(javaClass.getResource("/messages.yml")!!.readText())
+        val messages = Messages(file)
+        val ban = BanRecord(Instant.now(), Instant.now().plusSeconds(3600), 1, deathCause = "FALL")
+
+        assertEquals(null, messages.editedBanTitle())
+        assertEquals(null, messages.editedBanSubtitle(Duration.ofHours(1)))
+        assertEquals(null, messages.editedKickMessage(ban))
+        assertEquals(null, messages.editedSharedLivesKickMessage(Duration.ofHours(1), "soon"))
+    }
+
+    @Test
+    fun `a file without the ban keys leaves the theme in charge`() {
+        val file = File(tempDir, "messages.yml")
+        file.writeText("prefix: \"[DB] \"\n")
+        val messages = Messages(file)
+
+        assertEquals(null, messages.editedBanTitle())
+        assertEquals(null, messages.editedBanSubtitle(Duration.ofHours(1)))
+    }
+
+    @Test
+    fun `changed ban text replaces the theme's`() {
+        val file = File(tempDir, "messages.yml")
+        file.writeText(
+            javaClass
+                .getResource("/messages.yml")!!
+                .readText()
+                .replace("title: \"&c&lYOU DIED\"", "title: \"<gold><bold>GAME OVER\"")
+                .replace("subtitle: \"&7Banned for &e{duration}\"", "subtitle: \"&7Out for &e{duration}\"")
+                .replace("&7You have been temporarily banned for dying.", "&7Custom kick text."),
+        )
+        val messages = Messages(file)
+        val ban = BanRecord(Instant.now(), Instant.now().plusSeconds(3600), 2, deathCause = "FALL")
+
+        assertEquals(ColorUtil.component("<gold><bold>GAME OVER"), messages.editedBanTitle())
+        assertEquals("Out for 1h 30m", plain.serialize(messages.editedBanSubtitle(Duration.ofMinutes(90))!!))
+        val kick = plain.serialize(messages.editedKickMessage(ban)!!)
+        assertTrue(kick.contains("Custom kick text."))
+        assertTrue(kick.contains("Offense Level: 2"))
+        assertEquals(null, messages.editedSharedLivesKickMessage(Duration.ofHours(1), "soon"))
+
+        file.writeText(javaClass.getResource("/messages.yml")!!.readText())
+        messages.reload()
+        assertEquals(null, messages.editedBanTitle())
     }
 }
