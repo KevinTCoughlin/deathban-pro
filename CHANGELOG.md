@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `/deathban reload` now applies the config.yml on disk. It applied the file as it was at the reload before, so an edit took two reloads to take effect, a bad file was reported one reload late, and a correction was refused once.
 - A death while a ban is already active no longer starts another ban. Respawning during the 60-tick kick, such as instant respawn into lava, keeps the original offense level, shared-life pool, ban window, and single BANNED history entry. The kick already scheduled for that ban still runs. Crash recovery still kicks a ban saved before shutdown and does not apply a new one.
 - Legitimate deaths immediately after respawn now count; duplicate death protection follows respawn/quit rather than suppressing all deaths for five seconds.
 

@@ -158,7 +158,7 @@ class DeathBanPlugin : JavaPlugin() {
     }
 
     fun reload() {
-        settings = reloadSettings(config) { reloadConfig() }
+        settings = reloadSettings({ config }) { reloadConfig() }
         messages.reload()
         themeManager.reload()
         themeManager.setActiveTheme(settings.themeId)

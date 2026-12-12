@@ -138,19 +138,21 @@ class Settings(
 }
 
 /**
- * Reloads [config] and parses it.
+ * Runs [reload], then parses the configuration [config] returns.
+ * [config] is read again after [reload] because JavaPlugin.reloadConfig replaces the object.
  * A configuration that fails validation leaves the previous in-memory values in place.
  */
 internal fun reloadSettings(
-    config: FileConfiguration,
+    config: () -> FileConfiguration,
     reload: () -> Unit,
 ): Settings {
-    val snapshot = config.saveToString()
+    val snapshot = config().saveToString()
     reload()
+    val reloaded = config()
     return try {
-        Settings(config)
+        Settings(reloaded)
     } catch (e: IllegalArgumentException) {
-        config.loadFromString(snapshot)
+        reloaded.loadFromString(snapshot)
         throw e
     }
 }
