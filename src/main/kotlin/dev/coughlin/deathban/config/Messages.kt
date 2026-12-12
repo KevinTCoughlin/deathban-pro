@@ -40,6 +40,33 @@ class Messages(
         vararg replacements: Pair<String, Any>,
     ): Component = prefix.append(get(path, *replacements))
 
+    /**
+     * The value at [path] when the server owner changed it from the shipped default.
+     * The active theme supplies the death-ban title, subtitle and kick text, and the
+     * shipped messages.yml repeats the default theme's wording. So an unchanged value
+     * must not hide the theme, and a changed one is the owner's choice and wins.
+     */
+    private fun edited(path: String): String? {
+        val value = config.getString(path) ?: return null
+        return value.takeIf { it != config.defaults?.getString(path) }
+    }
+
+    /** The death-ban title from messages.yml, or null to use the theme's. */
+    fun editedBanTitle(): Component? = edited("ban.title")?.let { render(it) }
+
+    /** The death-ban subtitle from messages.yml, or null to use the theme's. */
+    fun editedBanSubtitle(duration: Duration): Component? =
+        edited("ban.subtitle")?.let { render(it, arrayOf("duration" to TimeUtil.formatDuration(duration))) }
+
+    /** The kick message from messages.yml, or null to use the theme's. */
+    fun editedKickMessage(ban: BanRecord): Component? = edited("ban.kick-message")?.let { getKickMessage(ban) }
+
+    /** The shared-lives kick message from messages.yml, or null to use the theme's. */
+    fun editedSharedLivesKickMessage(
+        duration: Duration,
+        returnTime: String,
+    ): Component? = edited("shared-lives.kick-message")?.let { getSharedLivesKickMessage(duration, returnTime) }
+
     fun getBanTitle(): Component = get("ban.title")
 
     fun getBanSubtitle(duration: Duration): Component = get("ban.subtitle", "duration" to TimeUtil.formatDuration(duration))

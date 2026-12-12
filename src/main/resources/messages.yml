@@ -8,6 +8,10 @@
 
 prefix: "&8[&cDeathBan&8]&r "
 
+# The active theme supplies the title, subtitle and kick text shown at death.
+# The values here repeat the default theme. Change one and it replaces the
+# theme's text; leave it as shipped and the theme is used. kick-message is
+# also what a banned player sees when trying to join.
 ban:
   title: "&c&lYOU DIED"
   subtitle: "&7Banned for &e{duration}"

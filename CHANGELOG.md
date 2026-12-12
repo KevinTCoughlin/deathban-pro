@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ban.title`, `ban.subtitle`, `ban.kick-message` and `shared-lives.kick-message` in messages.yml now replace the theme's death-ban title, subtitle and kick text when changed from the shipped values. They were read only for the login denial, or not at all.
 - Persistent, bounded ban history with `/deathban history <player> [page]` for administrators, including expiry, pardon, reset, cause, duration, offense, and shared pool context.
 - Optional built-in PlaceholderAPI expansion for lives, offenses, remaining ban time, teams, and pool capacity.
 - Plain-language marketing copy emphasizing the free, open-source MIT license and practical admin features.
