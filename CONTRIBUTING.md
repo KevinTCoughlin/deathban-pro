@@ -71,6 +71,7 @@ docs: update README with new commands
 - Ensure all tests pass before submitting PR
 - Manual test on a Minecraft server when possible
 - `bash scripts/paper-smoke.sh` boots Paper 26.3 build 273 with the built jar and checks that the plugin enables. CI runs the same script, and runs it again on Paper 26.4 build 62, which Paper marks ALPHA. To do that locally: `PAPER_VERSION=26.4 PAPER_BUILD=62 bash scripts/paper-smoke.sh`.
+- `bash scripts/e2e/run.sh` (Java 25 and Node.js) boots the same Paper build and joins it with a headless protocol client. It checks what the client is sent: the death-ban title and its timings, the kick, the login denial while banned, the return title and message, a MiniMessage value in messages.yml, and how a bad config.yml is refused on reload and at startup. It uses ports 25567 and 25587 (`E2E_PORT`, `RCON_PORT`). CI runs it on every pull request. It does not show how the vanilla client draws any of this.
 
 ## Submitting Changes
 

@@ -1,0 +1,12 @@
+{
+  "name": "deathban-pro-e2e",
+  "private": true,
+  "description": "Headless Paper 26.3 client test for DeathBan Pro.",
+  "license": "MIT",
+  "dependencies": {
+    "@wp2508/mineflayer": "4.42.10"
+  },
+  "overrides": {
+    "uuid": "11.1.1"
+  }
+}
