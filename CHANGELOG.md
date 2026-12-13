@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Paper 26.3 smoke, end-to-end, and devcontainer servers use stable build 277. Compile and unit tests use Paper API `26.3.build.277-stable`. The Paper 26.4 alpha smoke lane stays on build 62.
+
 ### Added
 
 - `ban.title`, `ban.subtitle`, `ban.kick-message` and `shared-lives.kick-message` in messages.yml now replace the theme's death-ban title, subtitle and kick text when changed from the shipped values. They were read only for the login denial, or not at all.
