@@ -137,7 +137,7 @@ jobs:
       matrix:
         paper:
           # The stable build the plugin is compiled and released against.
-          - { version: '26.3', build: '273' }
+          - { version: '26.3', build: '277' }
           # Paper marks every 26.4 build ALPHA so far. This leg only checks
           # that the same jar still enables there; nothing is built against it.
           - { version: '26.4', build: '62' }
