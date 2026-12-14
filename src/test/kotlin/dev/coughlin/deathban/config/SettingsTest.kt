@@ -7,11 +7,17 @@ import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.configuration.file.YamlConfiguration
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SettingsTest {
+    @TempDir
+    lateinit var tempDir: File
+
     private fun createMockConfig(
         mode: String? = "individual",
         rollingWindowEnabled: Boolean = true,
@@ -48,6 +54,7 @@ class SettingsTest {
         every { config.getBoolean("theme-sounds", true) } returns true
         every { config.getBoolean("theme-particles", true) } returns true
 
+        every { config.contains("ban-durations", true) } returns (banDurations != null)
         if (banDurations != null) {
             every { config.getConfigurationSection("ban-durations") } returns banSection
             every { banSection.getKeys(false) } returns banDurations.keys
@@ -205,6 +212,74 @@ class SettingsTest {
         }
         assertEquals("shared", current.getString("mode"))
         assertEquals(BanMode.SHARED, reloadSettings({ current }) { }.mode)
+    }
+
+    // JavaPlugin.reloadConfig logs a file it cannot parse and loads it as empty, over the
+    // shipped config.yml. That was refused only by accident, with a reply about
+    // ban-durations (an empty section made from the defaults), not the YAML error.
+    @Test
+    fun `reload of a config_yml that is not YAML says so and keeps the previous configuration`() {
+        val file = File(tempDir, "config.yml")
+        val shipped = YamlConfiguration.loadConfiguration(javaClass.getResourceAsStream("/config.yml")!!.reader())
+
+        fun reloadConfig(): YamlConfiguration {
+            val loaded = YamlConfiguration()
+            try {
+                loaded.load(file)
+            } catch (_: org.bukkit.configuration.InvalidConfigurationException) {
+                // Bukkit logs "Cannot load config.yml" and goes on with the empty configuration.
+            }
+            return loaded.apply { setDefaults(shipped) }
+        }
+
+        file.writeText("mode: shared\nrolling-window:\n  max-deaths: 1\n")
+        var current = reloadConfig()
+        val reload = {
+            requireValidYaml(file)
+            current = reloadConfig()
+        }
+        assertEquals(1, reloadSettings({ current }, reload).maxDeathsInWindow)
+
+        file.writeText("mode: shared\nrolling-window:\n  max-deaths: 1\n   ban: [\n")
+        val error = assertThrows<IllegalArgumentException> { reloadSettings({ current }, reload) }
+        assertTrue(error.message!!.startsWith("config.yml is not valid YAML"), error.message)
+        assertFalse(error.message!!.contains("ban-durations"), error.message)
+        assertEquals(1, Settings(current).maxDeathsInWindow)
+        assertEquals(BanMode.SHARED, Settings(current).mode)
+    }
+
+    // Bukkit puts the shipped config.yml behind the file. getConfigurationSection then made an
+    // empty ban-durations section for a file without one, and startup refused it.
+    @Test
+    fun `a config_yml without ban-durations uses the default durations`() {
+        val shipped = YamlConfiguration.loadConfiguration(javaClass.getResourceAsStream("/config.yml")!!.reader())
+        // The shared-mode example in docs/CONFIGURATION_EXAMPLES.md has no ban-durations.
+        val config = YamlConfiguration()
+        config.loadFromString("mode: shared\nshared-lives:\n  default-lives: 15\n  max-lives: 30\n")
+        config.setDefaults(shipped)
+
+        val settings = Settings(config)
+        assertEquals(BanMode.SHARED, settings.mode)
+        assertEquals(Duration.ofHours(1), settings.getBanDuration(1))
+        assertEquals(Duration.ofHours(168), settings.getBanDuration(9))
+
+        config.loadFromString("ban-durations: {}\n")
+        val error = assertThrows<IllegalArgumentException> { Settings(config) }
+        assertTrue(error.message!!.contains("ban-durations must contain at least one offense level"), error.message)
+    }
+
+    @Test
+    fun `a config_yml that is not YAML is refused`() {
+        val file = File(tempDir, "config.yml")
+        for (bad in listOf("mode: [shared\n", "mode: shared\n\tmax-deaths: 1\n", "- just\n- a list\n", "key: \"open\n")) {
+            file.writeText(bad)
+            assertThrows<IllegalArgumentException>(bad) { requireValidYaml(file) }
+        }
+        for (good in listOf("", "# only a comment\n", "mode: shared\n")) {
+            file.writeText(good)
+            requireValidYaml(file)
+        }
+        requireValidYaml(File(tempDir, "missing.yml"))
     }
 
     @Test

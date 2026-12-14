@@ -6,6 +6,7 @@ import dev.coughlin.deathban.config.BanMode
 import dev.coughlin.deathban.config.Messages
 import dev.coughlin.deathban.config.Settings
 import dev.coughlin.deathban.config.reloadSettings
+import dev.coughlin.deathban.config.requireValidYaml
 import dev.coughlin.deathban.data.PlayerDataManager
 import dev.coughlin.deathban.listener.DeathListener
 import dev.coughlin.deathban.listener.JoinListener
@@ -60,6 +61,7 @@ class DeathBanPlugin : JavaPlugin() {
         // Initialize configuration. Invalid files disable the plugin with one message
         // instead of continuing with a half-initialized server.
         try {
+            requireValidYaml(File(dataFolder, "config.yml"))
             settings = Settings(config)
         } catch (e: IllegalArgumentException) {
             logger.severe("Invalid config.yml: ${e.message}")
@@ -158,7 +160,12 @@ class DeathBanPlugin : JavaPlugin() {
     }
 
     fun reload() {
-        settings = reloadSettings({ config }) { reloadConfig() }
+        settings =
+            reloadSettings({ config }) {
+                // Bukkit loads a file it cannot parse as empty. Report the YAML error instead.
+                requireValidYaml(File(dataFolder, "config.yml"))
+                reloadConfig()
+            }
         messages.reload()
         themeManager.reload()
         themeManager.setActiveTheme(settings.themeId)

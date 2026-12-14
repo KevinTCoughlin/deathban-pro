@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A config.yml without a `ban-durations` section uses the default durations (1h, 6h, 24h, 72h, 168h) again. Startup refused it with `ban-durations must contain at least one offense level`, because Bukkit made an empty section from the shipped config.yml's. The shared-mode example in docs/CONFIGURATION_EXAMPLES.md has no such section.
+- A config.yml that is not valid YAML, such as one with an unclosed bracket or a tab indent, is refused at startup and by `/deathban reload` with the YAML error. The reply said `ban-durations must contain at least one offense level` instead: Bukkit logs such a file and loads it as empty over the shipped config.yml, and only the empty `ban-durations` section stopped the plugin from running on the shipped defaults.
 - `/deathban reload` now applies the config.yml on disk. It applied the file as it was at the reload before, so an edit took two reloads to take effect, a bad file was reported one reload late, and a correction was refused once.
 - A death while a ban is already active no longer starts another ban. Respawning during the 60-tick kick, such as instant respawn into lava, keeps the original offense level, shared-life pool, ban window, and single BANNED history entry. The kick already scheduled for that ban still runs. Crash recovery still kicks a ban saved before shutdown and does not apply a new one.
 - Legitimate deaths immediately after respawn now count; duplicate death protection follows respawn/quit rather than suppressing all deaths for five seconds.
