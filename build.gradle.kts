@@ -7,7 +7,7 @@ import java.util.zip.ZipOutputStream
 plugins {
     // CodeQL CLI 2.27.6 (pinned codeql-action v4.39.5) extracts Kotlin only below 2.4.30.
     // 2.5.0 support is CodeQL 2.27.8, which is not released (github/codeql#23167, reopened 2026-12-08).
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
     id("com.gradleup.shadow") version "9.6.1"
     id("org.jlleitschuh.gradle.ktlint") version "15.0.0"
     jacoco
