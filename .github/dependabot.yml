@@ -11,12 +11,16 @@ updates:
       gradle:
         patterns: ["*"]
     ignore:
-      # Kotlin 2.5.0 compiles, but CodeQL CLI 2.27.6 aborts extraction
-      # ("Kotlin version 2.5.0 is too recent. CodeQL currently supports versions below 2.4.30").
-      # Support is planned for CodeQL 2.27.8, which is not released (github/codeql#23167).
-      # Dependabot names kotlin("jvm") as "jvm". Remove this when that CLI ships.
+      # CodeQL CLI 2.27.6 (pinned codeql-action v4.39.5) aborts extraction for
+      # Kotlin >= 2.4.30. Support is planned for CodeQL 2.27.8, which is not
+      # released (github/codeql#23167). Remove this when that CLI ships.
+      #
+      # Dependabot names kotlin("jvm") as "jvm" (see the title of #103). Gradle
+      # ignore versions use Maven ranges, not npm wildcards: "2.5.x" is parsed as
+      # the exact qualifier version 2.5.x, which 2.5.0 does not satisfy, so the
+      # previous rule never matched and Dependabot still opened the bump.
       - dependency-name: "jvm"
-        versions: ["2.5.x"]
+        versions: ["[2.4.30,)"]
     cooldown:
       default-days: 7
 
