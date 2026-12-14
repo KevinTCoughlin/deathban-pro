@@ -249,8 +249,8 @@ expect_refused_at_startup "a config.yml with three bad values" \
   "rolling-window.duration" \
   "rolling-window.max-deaths"
 
-# A config.yml that is not YAML must stop it too. Bukkit loads such a file as
-# empty, and the plugin would run on the shipped defaults.
+# A config.yml that is not YAML must stop it too, and the log must say why.
+# Bukkit loads such a file as empty over the shipped config.yml.
 write_config individual 24h 1
 printf 'broken: [\n' >>"${work}/plugins/DeathBanPro/config.yml"
 expect_refused_at_startup "a config.yml that is not YAML" \

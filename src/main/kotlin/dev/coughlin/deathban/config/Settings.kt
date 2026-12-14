@@ -73,6 +73,9 @@ class Settings(
     }
 
     private fun loadBanDurations(config: FileConfiguration): Map<Int, Duration> {
+        // Left out of the file, the section is the default. getConfigurationSection would
+        // instead make an empty one from the shipped config.yml's, which is refused below.
+        if (!config.contains("ban-durations", true)) return defaultBanDurations()
         val section = config.getConfigurationSection("ban-durations") ?: return defaultBanDurations()
         val keys = section.getKeys(false)
         if (keys.isEmpty()) {
@@ -162,8 +165,9 @@ internal fun reloadSettings(
 
 /**
  * Throws [IllegalArgumentException] when [file] exists and is not valid YAML.
- * JavaPlugin.reloadConfig only logs such a file and loads it as empty, so every
- * setting would silently fall back to the shipped config.yml.
+ * JavaPlugin.reloadConfig only logs such a file and loads it as empty over the
+ * shipped config.yml. [Settings] then refused it only because ban-durations came
+ * back as an empty section, and named that instead of the YAML error.
  */
 internal fun requireValidYaml(file: File) {
     if (!file.isFile) return

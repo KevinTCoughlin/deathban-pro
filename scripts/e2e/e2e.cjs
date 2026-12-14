@@ -360,9 +360,9 @@ async function main() {
     check(`bad reload: the reply names ${problem}`, refused.includes(problem), JSON.stringify(refused))
   }
 
-  // 3b. A config.yml that is not YAML is refused too. Bukkit loads such a file
-  //     as empty, so the shipped defaults (3 deaths, 1h bans) would replace
-  //     every setting. Step 5 checks that the old settings are still in force.
+  // 3b. A config.yml that is not YAML is refused, and the reply says so. Bukkit
+  //     loads such a file as empty over the shipped config.yml, and the reply
+  //     named ban-durations instead. Step 5 checks the old settings still hold.
   fs.writeFileSync(configFile, `${goodConfig}\nbroken: [\n`)
   const unparsed = await rcon('deathban reload')
   check(

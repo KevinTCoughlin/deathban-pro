@@ -162,7 +162,7 @@ class DeathBanPlugin : JavaPlugin() {
     fun reload() {
         settings =
             reloadSettings({ config }) {
-                // A file Bukkit cannot parse would load as empty: every setting back to its default.
+                // Bukkit loads a file it cannot parse as empty. Report the YAML error instead.
                 requireValidYaml(File(dataFolder, "config.yml"))
                 reloadConfig()
             }
