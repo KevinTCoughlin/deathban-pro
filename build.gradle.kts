@@ -5,9 +5,11 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 plugins {
+    // CodeQL CLI 2.27.6 (pinned codeql-action v4.39.5) extracts Kotlin only below 2.4.30.
+    // 2.5.0 support is CodeQL 2.27.8, which is not released (github/codeql#23167, reopened 2026-12-08).
     kotlin("jvm") version "2.4.21"
     id("com.gradleup.shadow") version "9.6.1"
-    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+    id("org.jlleitschuh.gradle.ktlint") version "15.0.0"
     jacoco
 }
 
@@ -57,7 +59,7 @@ dependencies {
     testImplementation("io.papermc.paper:paper-api:$paperApi")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
-    testImplementation("io.mockk:mockk:1.14.12")
+    testImplementation("io.mockk:mockk:1.14.13")
     testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
 }
 
