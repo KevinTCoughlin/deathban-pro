@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Boot Paper with the built plugin and run the headless client test: the
 # death-ban title, the kick, the login denial, the return, a MiniMessage value
-# and the configuration errors. Then boot once more with a bad config.yml.
+# and the configuration errors. Then boot twice more with a bad config.yml.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -215,31 +215,45 @@ if ! SERVER_DIR="${work}" \
 fi
 stop_server
 
+# Boot with the config.yml as written, and check that the plugin is not enabled
+# and that the log says each of the remaining arguments.
+expect_refused_at_startup() {
+  local label="$1" want from startup
+  shift
+  from=$(($(wc -l <"${log}") + 1))
+  boot
+  if ! wait_done "${from}"; then
+    failed=1
+    exit 1
+  fi
+  startup="$(tail -n "+${from}" "${log}")"
+  for want in "$@" "DeathBan Pro was not enabled"; do
+    if ! grep -qF -- "${want}" <<<"${startup}"; then
+      echo "FAIL startup with ${label}: the log does not say: ${want}" >&2
+      failed=1
+    fi
+  done
+  if [[ "${failed}" -ne 0 ]]; then
+    exit 1
+  fi
+  echo "PASS startup with ${label} does not enable the plugin"
+  stop_server
+}
+
 # A config.yml with three bad values must stop the plugin at startup, and the
 # one error must name all three.
 write_config teams later 0
-from=$(($(wc -l <"${log}") + 1))
-boot
-if ! wait_done "${from}"; then
-  failed=1
-  exit 1
-fi
-startup="$(tail -n "+${from}" "${log}")"
-for want in \
+expect_refused_at_startup "a config.yml with three bad values" \
   "Invalid config.yml: Invalid configuration:" \
   "mode must be 'individual' or 'shared'" \
   "rolling-window.duration" \
-  "rolling-window.max-deaths" \
-  "DeathBan Pro was not enabled"; do
-  if ! grep -qF -- "${want}" <<<"${startup}"; then
-    echo "FAIL startup with a bad config.yml: the log does not say: ${want}" >&2
-    failed=1
-  fi
-done
-if [[ "${failed}" -ne 0 ]]; then
-  exit 1
-fi
-echo "PASS startup with a bad config.yml names all three problems and does not enable the plugin"
-stop_server
+  "rolling-window.max-deaths"
+
+# A config.yml that is not YAML must stop it too. Bukkit loads such a file as
+# empty, and the plugin would run on the shipped defaults.
+write_config individual 24h 1
+printf 'broken: [\n' >>"${work}/plugins/DeathBanPro/config.yml"
+expect_refused_at_startup "a config.yml that is not YAML" \
+  "Invalid config.yml: config.yml is not valid YAML"
 
 echo "DeathBan Pro end-to-end test passed on Paper ${PAPER_VERSION} build ${PAPER_BUILD}."

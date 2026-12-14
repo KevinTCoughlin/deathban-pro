@@ -1,7 +1,10 @@
 package dev.coughlin.deathban.config
 
 import dev.coughlin.deathban.util.TimeUtil
+import org.bukkit.configuration.InvalidConfigurationException
 import org.bukkit.configuration.file.FileConfiguration
+import org.bukkit.configuration.file.YamlConfiguration
+import java.io.File
 import java.time.Duration
 
 enum class BanMode {
@@ -154,5 +157,20 @@ internal fun reloadSettings(
     } catch (e: IllegalArgumentException) {
         reloaded.loadFromString(snapshot)
         throw e
+    }
+}
+
+/**
+ * Throws [IllegalArgumentException] when [file] exists and is not valid YAML.
+ * JavaPlugin.reloadConfig only logs such a file and loads it as empty, so every
+ * setting would silently fall back to the shipped config.yml.
+ */
+internal fun requireValidYaml(file: File) {
+    if (!file.isFile) return
+    try {
+        YamlConfiguration().load(file)
+    } catch (e: InvalidConfigurationException) {
+        val detail = (e.cause ?: e).message?.trim().orEmpty()
+        throw IllegalArgumentException("${file.name} is not valid YAML:\n$detail", e)
     }
 }

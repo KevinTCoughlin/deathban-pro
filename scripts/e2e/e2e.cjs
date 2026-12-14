@@ -8,7 +8,7 @@
 // timings, the kick, the login denial while banned, the return title and
 // message (once each), a MiniMessage value in messages.yml, a ban title
 // changed in messages.yml, and the reply to a reload of a config.yml with
-// several bad values.
+// several bad values or that is not YAML.
 
 const fs = require('fs')
 const net = require('net')
@@ -359,6 +359,17 @@ async function main() {
   for (const problem of ["mode must be 'individual' or 'shared'", 'rolling-window.duration', 'rolling-window.max-deaths']) {
     check(`bad reload: the reply names ${problem}`, refused.includes(problem), JSON.stringify(refused))
   }
+
+  // 3b. A config.yml that is not YAML is refused too. Bukkit loads such a file
+  //     as empty, so the shipped defaults (3 deaths, 1h bans) would replace
+  //     every setting. Step 5 checks that the old settings are still in force.
+  fs.writeFileSync(configFile, `${goodConfig}\nbroken: [\n`)
+  const unparsed = await rcon('deathban reload')
+  check(
+    'reload of a config.yml that is not YAML: it is refused',
+    unparsed.includes('Configuration was not reloaded') && unparsed.includes('config.yml is not valid YAML'),
+    JSON.stringify(unparsed),
+  )
 
   // 4. After the ban: the return title and message, once each. messages.yml
   //    still has its legacy & codes here.
