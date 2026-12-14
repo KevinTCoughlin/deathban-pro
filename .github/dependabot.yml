@@ -10,6 +10,13 @@ updates:
     groups:
       gradle:
         patterns: ["*"]
+    ignore:
+      # Kotlin 2.5.0 compiles, but CodeQL CLI 2.27.6 aborts extraction
+      # ("Kotlin version 2.5.0 is too recent. CodeQL currently supports versions below 2.4.30").
+      # Support is planned for CodeQL 2.27.8, which is not released (github/codeql#23167).
+      # Dependabot names kotlin("jvm") as "jvm". Remove this when that CLI ships.
+      - dependency-name: "jvm"
+        versions: ["2.5.x"]
     cooldown:
       default-days: 7
 

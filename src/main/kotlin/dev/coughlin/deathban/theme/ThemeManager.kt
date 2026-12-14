@@ -80,10 +80,7 @@ class ThemeManager(
             externalClassLoaders.add(classLoader)
             logger.info("Loaded external theme: ${theme.name} v${theme.version} by ${theme.author}")
         } catch (e: Exception) {
-            // Close is best-effort. The load failure is rethrown, and a failed close must not replace it.
-            runCatching { classLoader.close() }.onFailure { closeError ->
-                logger.warning("Failed to close theme classloader: ${closeError.message}")
-            }
+            runCatching { classLoader.close() }
             throw e
         }
     }
