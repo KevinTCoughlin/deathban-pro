@@ -25,7 +25,7 @@ repositories {
     maven("https://repo.extendedclip.com/releases/")
 }
 
-// Isolate detekt's Kotlin 2.4.10 parser from the project's Kotlin 2.4.21 compiler.
+// Isolate detekt's Kotlin 2.4.10 parser from the project's Kotlin 2.5.0 compiler.
 val detektCli =
     configurations.create("detektCli") {
         isCanBeConsumed = false
