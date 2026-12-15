@@ -4,6 +4,7 @@ import dev.coughlin.deathban.util.TimeUtil
 import org.bukkit.configuration.InvalidConfigurationException
 import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.configuration.file.YamlConfiguration
+import org.yaml.snakeyaml.error.YAMLException
 import java.io.File
 import java.time.Duration
 import java.time.Instant
@@ -23,9 +24,17 @@ class Settings(
 ) : OffenseConfig {
     private val errors = mutableListOf<String>()
 
-    val debug: Boolean = config.getBoolean("debug", false)
-    val updateCheck: Boolean = config.getBoolean("update-check", true)
-    val metrics: Boolean = config.getBoolean("metrics", true)
+    init {
+        // A scalar where a section belongs hides every key under it: `rolling-window: false`
+        // read as the defaults, with the window still on.
+        for (path in SECTIONS) {
+            if (config.contains(path) && !config.isConfigurationSection(path)) reject("$path must be a section")
+        }
+    }
+
+    val debug: Boolean = bool(config, "debug", false)
+    val updateCheck: Boolean = bool(config, "update-check", true)
+    val metrics: Boolean = bool(config, "metrics", true)
 
     // Mode configuration
     val mode: BanMode =
@@ -39,42 +48,43 @@ class Settings(
         }
 
     // Shared lives configuration
-    val sharedLivesMax: Int = positive("shared-lives.max-lives", config.getInt("shared-lives.max-lives", 20))
+    val sharedLivesMax: Int = positive("shared-lives.max-lives", int(config, "shared-lives.max-lives", 20))
     val sharedLivesDefault: Int =
-        config.getInt("shared-lives.default-lives", 10).also { value ->
+        int(config, "shared-lives.default-lives", 10).also { value ->
             if (value !in 0..sharedLivesMax) {
                 reject("shared-lives.default-lives must be between 0 and $sharedLivesMax")
             }
         }
-    val sharedLivesAllowTeams: Boolean = config.getBoolean("shared-lives.allow-teams", true)
+    val sharedLivesAllowTeams: Boolean = bool(config, "shared-lives.allow-teams", true)
     val sharedLivesEmptyPoolBan: Duration = duration("shared-lives.empty-pool-ban", config.getString("shared-lives.empty-pool-ban") ?: "1h")
 
-    override val rollingWindowEnabled: Boolean = config.getBoolean("rolling-window.enabled", true)
+    override val rollingWindowEnabled: Boolean = bool(config, "rolling-window.enabled", true)
     override val rollingWindowDuration: Duration = duration("rolling-window.duration", config.getString("rolling-window.duration") ?: "24h")
-    override val maxDeathsInWindow: Int = positive("rolling-window.max-deaths", config.getInt("rolling-window.max-deaths", 3))
+    override val maxDeathsInWindow: Int = positive("rolling-window.max-deaths", int(config, "rolling-window.max-deaths", 3))
 
     val banDurations: Map<Int, Duration> = loadBanDurations(config)
 
-    override val offenseResetEnabled: Boolean = config.getBoolean("offense-reset.enabled", true)
+    override val offenseResetEnabled: Boolean = bool(config, "offense-reset.enabled", true)
     override val offenseResetPeriod: Duration =
         duration(
             "offense-reset.clean-period",
             config.getString("offense-reset.clean-period") ?: "168h",
         )
 
-    val enabledWorlds: Set<String> = config.getStringList("enabled-worlds").toSet()
-    val disabledWorlds: Set<String> = config.getStringList("disabled-worlds").toSet()
+    // getStringList reads one name, not in a list, as no names: every world enabled.
+    val enabledWorlds: Set<String> = worlds(config, "enabled-worlds")
+    val disabledWorlds: Set<String> = worlds(config, "disabled-worlds")
 
     val bypassPermission: String = config.getString("bypass-permission") ?: "deathban.bypass"
 
     // Theme configuration
     val themeId: String = config.getString("theme") ?: "default"
-    val themeSoundsEnabled: Boolean = config.getBoolean("theme-sounds", true)
-    val themeParticlesEnabled: Boolean = config.getBoolean("theme-particles", true)
+    val themeSoundsEnabled: Boolean = bool(config, "theme-sounds", true)
+    val themeParticlesEnabled: Boolean = bool(config, "theme-particles", true)
 
     /** How long after first joining the server a player's deaths do not count, or null when off. */
     val gracePeriod: Duration? =
-        if (config.getBoolean("grace-period.enabled", false)) {
+        if (bool(config, "grace-period.enabled", false)) {
             duration("grace-period.duration", config.getString("grace-period.duration") ?: "1h")
         } else {
             null
@@ -95,7 +105,10 @@ class Settings(
 
     init {
         if (errors.isNotEmpty()) {
-            throw IllegalArgumentException(errors.joinToString(prefix = "Invalid configuration:\n", separator = "\n"))
+            // A duration error quotes its value, which may be a webhook URL pasted into the wrong key.
+            throw IllegalArgumentException(
+                WebhookUrl.redact(errors.joinToString(prefix = "Invalid configuration:\n", separator = "\n")),
+            )
         }
     }
 
@@ -127,7 +140,7 @@ class Settings(
     }
 
     private fun loadWebhook(config: FileConfiguration): WebhookSettings {
-        if (!config.getBoolean("discord-webhook.enabled", false)) return WebhookSettings.DISABLED
+        if (!bool(config, "discord-webhook.enabled", false)) return WebhookSettings.DISABLED
         val raw = config.getString("discord-webhook.url").orEmpty()
         if (raw.isBlank()) {
             reject("discord-webhook.url is required when discord-webhook.enabled is true")
@@ -143,10 +156,10 @@ class Settings(
             }
         val events =
             WebhookEvents(
-                ban = config.getBoolean("discord-webhook.events.ban", true),
-                expiry = config.getBoolean("discord-webhook.events.expiry", true),
-                pardon = config.getBoolean("discord-webhook.events.pardon", true),
-                sharedLives = config.getBoolean("discord-webhook.events.shared-lives", true),
+                ban = bool(config, "discord-webhook.events.ban", true),
+                expiry = bool(config, "discord-webhook.events.expiry", true),
+                pardon = bool(config, "discord-webhook.events.pardon", true),
+                sharedLives = bool(config, "discord-webhook.events.shared-lives", true),
             )
         return WebhookSettings(url, events)
     }
@@ -159,6 +172,46 @@ class Settings(
             4 to Duration.ofHours(72),
             5 to Duration.ofHours(168),
         )
+
+    /**
+     * Bukkit's getBoolean returns the default for a value of another type and says
+     * nothing, so `enabled: "false"` (quoted) stayed on. Such a value is refused.
+     */
+    private fun bool(
+        config: FileConfiguration,
+        path: String,
+        default: Boolean,
+    ): Boolean {
+        if (config.contains(path) && !config.isBoolean(path)) {
+            reject("$path must be true or false, without quotes")
+            return default
+        }
+        return config.getBoolean(path, default)
+    }
+
+    /** As [bool]: getInt read `"5"` as the default, `2.5` as 2 and 3000000000 as a negative number. */
+    private fun int(
+        config: FileConfiguration,
+        path: String,
+        default: Int,
+    ): Int {
+        if (config.contains(path) && !config.isInt(path)) {
+            reject("$path must be a whole number")
+            return default
+        }
+        return config.getInt(path, default)
+    }
+
+    private fun worlds(
+        config: FileConfiguration,
+        path: String,
+    ): Set<String> {
+        if (config.contains(path) && !config.isList(path)) {
+            reject("$path must be a list of world names, such as [world, world_nether]")
+            return emptySet()
+        }
+        return config.getStringList(path).toSet()
+    }
 
     private fun positive(
         path: String,
@@ -203,6 +256,11 @@ class Settings(
         return remaining.takeIf { !it.isNegative && !it.isZero }
     }
 
+    private companion object {
+        val SECTIONS =
+            listOf("shared-lives", "rolling-window", "offense-reset", "grace-period", "discord-webhook", "discord-webhook.events")
+    }
+
     fun isWorldEnabled(worldName: String): Boolean {
         if (disabledWorlds.contains(worldName)) return false
         if (enabledWorlds.isEmpty()) return true
@@ -245,12 +303,20 @@ internal fun reloadSettings(
  */
 internal fun requireValidYaml(file: File) {
     if (!file.isFile) return
-    try {
-        YamlConfiguration().load(file)
-    } catch (e: InvalidConfigurationException) {
-        // The error quotes the bad line, which may be discord-webhook.url's. It is logged
-        // and sent to whoever ran /deathban reload, so the token must not be in it.
-        val detail = WebhookUrl.redactQuoted((e.cause ?: e).message?.trim().orEmpty(), file.readText())
-        throw IllegalArgumentException("${file.name} is not valid YAML:\n$detail", e)
-    }
+    val error =
+        try {
+            YamlConfiguration().load(file)
+            return
+        } catch (e: InvalidConfigurationException) {
+            e.cause ?: e
+        } catch (e: YAMLException) {
+            // A tag such as `url: !x "..."` gets past Bukkit's wrapping as SnakeYAML's own
+            // exception, which escaped onEnable and /deathban reload with the line in it.
+            e
+        }
+    // The error quotes the bad line, which may be discord-webhook.url's. It is logged
+    // and sent to whoever ran /deathban reload, so the token must not be in it.
+    val detail = WebhookUrl.redactQuoted(error.message?.trim().orEmpty(), file.readText())
+    // Not chained: a logged cause would print the unredacted message.
+    throw IllegalArgumentException("${file.name} is not valid YAML:\n$detail")
 }

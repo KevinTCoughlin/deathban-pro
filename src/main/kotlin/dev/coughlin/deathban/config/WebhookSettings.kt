@@ -85,6 +85,9 @@ class WebhookUrl private constructor(
         /** Replaces any webhook token in [text] with asterisks. */
         fun redact(text: String): String = TOKEN_IN_TEXT.replace(text) { "${it.groupValues[1]}****" }
 
+        private val TOKEN_TAIL = Regex("webhooks([^\\r\\n]*)")
+        private val LONG_RUN = Regex("[A-Za-z0-9_-]{32,}")
+
         // Runs of token characters long enough to be worth hiding.
         private val TOKEN_CHARS = Regex("[A-Za-z0-9_-]{6,}")
 
@@ -97,7 +100,14 @@ class WebhookUrl private constructor(
             text: String,
             source: String,
         ): String {
-            val tokens = TOKEN_IN_TEXT.findAll(source).map { it.value.removePrefix(it.groupValues[1]) }.toList()
+            // A stray quote can cut the token, or the id, in two; TOKEN_IN_TEXT then misses
+            // what follows and the error quotes it. So: every run of token characters after
+            // `webhooks` on its line, and every run long enough to be a token anywhere.
+            val tokens =
+                (
+                    TOKEN_TAIL.findAll(source).flatMap { tail -> TOKEN_CHARS.findAll(tail.groupValues[1]).map { it.value } } +
+                        LONG_RUN.findAll(source).map { it.value }
+                ).toList()
             val partial =
                 if (tokens.isEmpty()) {
                     text

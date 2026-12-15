@@ -45,6 +45,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A config.yml value of the wrong type is refused, naming the key, at startup and on `/deathban reload`. Bukkit read it as the default without a word: `enabled: "false"` (quoted) stayed on, `discord-webhook.enabled: "true"` left the webhook off, `max-deaths: "5"` was 3 and `2.5` was 2, and `enabled-worlds: hardcore` (one name, not a list) banned in every world. A scalar where a section belongs, such as `rolling-window: false`, is refused too.
+- A ban written by hand in a player file with an unquoted time (`end-time: 2026-12-20T00:00:00Z`) is kept. YAML reads such a value as a date, which did not parse, so the ban was dropped and the player could join. Death, history and shared-pool times are read the same way.
+- A YAML tag in config.yml (`url: !x ...`) is reported as a config error. It escaped startup and `/deathban reload` as an unhandled exception that logged the line, webhook token included. A tag in messages.yml (`ignored: !Not counted`) no longer breaks startup or reload; the default messages are used and the error is logged.
+- A config.yml error no longer shows the webhook token when a stray quote cuts the url in two, or when the url is pasted into another setting, such as a duration.
+- Tab completion no longer offers `help` without `deathban.use`, or `team` without `deathban.team.manage`.
+
 - A config.yml without a `ban-durations` section uses the default durations (1h, 6h, 24h, 72h, 168h) again. Startup refused it with `ban-durations must contain at least one offense level`, because Bukkit made an empty section from the shipped config.yml's. The shared-mode example in docs/CONFIGURATION_EXAMPLES.md has no such section.
 - A config.yml that is not valid YAML, such as one with an unclosed bracket or a tab indent, is refused at startup and by `/deathban reload` with the YAML error. The reply said `ban-durations must contain at least one offense level` instead: Bukkit logs such a file and loads it as empty over the shipped config.yml, and only the empty `ban-durations` section stopped the plugin from running on the shipped defaults.
 - `/deathban reload` now applies the config.yml on disk. It applied the file as it was at the reload before, so an edit took two reloads to take effect, a bad file was reported one reload late, and a correction was refused once.

@@ -36,13 +36,13 @@ class DeathBanTabCompleter(
 
     private fun getSubcommands(sender: CommandSender): List<String> =
         buildList {
-            add("help")
             if (sender.hasPermission("deathban.check")) add("check")
             if (sender.hasPermission("deathban.use")) {
+                add("help")
                 add("theme")
                 if (plugin.sharedLivesManager != null) {
                     add("lives")
-                    add("team")
+                    if (sender.hasPermission("deathban.team.manage")) add("team")
                 }
             }
             if (sender.hasPermission("deathban.admin")) {

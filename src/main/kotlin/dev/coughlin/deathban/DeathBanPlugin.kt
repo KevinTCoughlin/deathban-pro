@@ -83,7 +83,7 @@ class DeathBanPlugin : JavaPlugin() {
             server.pluginManager.disablePlugin(this)
             return
         }
-        messages = Messages(File(dataFolder, "messages.yml"))
+        messages = Messages(File(dataFolder, "messages.yml"), logger)
         warnUnknownCauseNames()
 
         // Initialize theme manager
