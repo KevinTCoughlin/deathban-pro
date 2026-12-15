@@ -282,6 +282,25 @@ class SettingsTest {
         requireValidYaml(File(tempDir, "missing.yml"))
     }
 
+    // A YAML error quotes up to 36 characters either side of the problem, so a typo just
+    // after the url put the end of the webhook token in the reload reply and the log.
+    @Test
+    fun `a YAML error on the webhook url line does not quote the token`(
+        @TempDir tempDir: File,
+    ) {
+        val token = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz0123"
+        val url = "https://discord.com/api/webhooks/123456789012345678/$token"
+        val file = File(tempDir, "config.yml")
+        for (bad in listOf("  url: \"$url\"x\n", "  url: $url: x\n", "  url: \"$url\n")) {
+            file.writeText("discord-webhook:\n  enabled: true\n$bad")
+            val message = assertThrows<IllegalArgumentException>(bad) { requireValidYaml(file) }.message!!
+            assertTrue(message.startsWith("config.yml is not valid YAML"), message)
+            for (start in 0..token.length - 6) {
+                assertFalse(message.contains(token.substring(start, start + 6)), message)
+            }
+        }
+    }
+
     @Test
     fun `non-positive death threshold is rejected`() {
         assertThrows<IllegalArgumentException> { Settings(createMockConfig(maxDeaths = 0)) }
