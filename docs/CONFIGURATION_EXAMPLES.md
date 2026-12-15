@@ -10,6 +10,7 @@ This document provides real-world configuration examples for different game mode
 - [Creative Safe Zone](#creative-safe-zone)
 - [Team-Based Multiplayer](#team-based-multiplayer)
 - [Seasonal Events](#seasonal-events)
+- [Death-Cause Rules](#death-cause-rules)
 - [Difficulty Progression](#difficulty-progression)
 - [Discord/External Integration](#discordexternal-integration)
 - [Multi-World Setup](#multi-world-setup)
@@ -510,6 +511,40 @@ fi
 # Reload in-game
 # Send command via RCON or script
 ```
+
+## Death-Cause Rules
+
+**Use Case:** A parkour event where falling into the void does not count, on a server where PvP deaths are punished harder
+
+See [Death causes](../README.md#death-causes) in the README for every rule.
+
+```yaml
+# plugins/DeathBanPro/config.yml
+death-causes:
+  types:
+    out_of_world: ignore      # parkour falls into the void
+    generic_kill: ignore      # /kill, for an admin resetting a stuck player
+    lava:
+      ban-duration: 15m       # lava bans are always short
+  killed-by-player:
+    multiplier: 2             # PvP bans are twice as long
+```
+
+```yaml
+# plugins/DeathBanPro/messages.yml
+death-causes:
+  ignored: "&aThat death ({cause}) did not count."
+  names:
+    out_of_world: "the void"
+    player_attack: "another player"
+```
+
+### Result
+
+- A player who falls into the void is told "That death (the void) did not count." No death is recorded, no shared life is spent, and the offense level does not move.
+- A player killed by another player, with a sword or a bow, is banned for twice the usual length when that death reaches the limit. A push into lava or the void follows the lava or void rule instead: a damage type's own rule wins.
+- Discord posts and `/deathban history` say "another player" for `player_attack` deaths.
+- When the event ends, remove the `out_of_world` line and `/deathban reload`.
 
 ## Difficulty Progression
 

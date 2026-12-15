@@ -7,8 +7,9 @@
 // It checks what a player's client is sent: the death-ban title and its
 // timings, the kick, the login denial while banned, the return title and
 // message (once each), a MiniMessage value in messages.yml, a ban title
-// changed in messages.yml, and the reply to a reload of a config.yml with
-// several bad values or that is not YAML.
+// changed in messages.yml, the reply to a reload of a config.yml with
+// several bad values or that is not YAML, the new-player grace period, and
+// death-causes rules: an ignored cause, an unknown one, and a ban length.
 
 const fs = require('fs')
 const net = require('net')
@@ -441,7 +442,60 @@ async function main() {
     checked.includes(`${NEWCOMER} is in the new-player grace period: 59m`),
     JSON.stringify(checked),
   )
-  newcomer.bot.quit()
+
+  // 9. Death-cause rules, with the grace period off again. A rule naming an old
+  //    DamageCause name is refused with the damage type to use.
+  fs.writeFileSync(configFile, `${goodConfig}\ndeath-causes:\n  types:\n    VOID: ignore\n`)
+  const unknownCause = await rcon('deathban reload')
+  check(
+    'death causes: a reload naming an unknown damage type is refused',
+    unknownCause.includes('Configuration was not reloaded') &&
+      unknownCause.includes("unknown damage type 'VOID'") &&
+      unknownCause.includes('use out_of_world'),
+    JSON.stringify(unknownCause),
+  )
+  // /kill (generic_kill) is ignored and named in messages.yml; a fall bans for 20s
+  // instead of the usual length.
+  fs.writeFileSync(
+    configFile,
+    `${goodConfig}\ndeath-causes:\n  types:\n    generic_kill: ignore\n    fall:\n      ban-duration: 20s\n`,
+  )
+  const named = fs.readFileSync(messagesFile, 'utf8')
+  if (!named.includes('  names: {}')) throw new Error('messages.yml has no death-causes names to replace')
+  fs.writeFileSync(messagesFile, named.replace('  names: {}', '  names:\n    generic_kill: "the kill command"'))
+  const causesReload = await rcon('deathban reload')
+  check('death causes: the reload is accepted', causesReload.includes('Configuration reloaded'), JSON.stringify(causesReload))
+  await newcomer.until(() => newcomer.bot.health > 0, 'the new player to respawn')
+  const ignoredAt = Date.now()
+  const ignoredKill = await rcon(`kill ${NEWCOMER}`)
+  check('death causes: the server killed the new player', ignoredKill.includes('Killed'), ignoredKill)
+  await newcomer.until(
+    () => chatSince(ignoredAt, 'That death (the kill command) did not count.').length > 0,
+    'the ignored-cause message',
+  )
+  pass('death causes: the player is told the death did not count, with the configured name')
+  await sleep(5000)
+  check('death causes: no death-ban title', newcomer.packets('set_title_text', ignoredAt).length === 0, 'title shown')
+  check('death causes: no kick', !newcomer.state.kick && !newcomer.state.ended, JSON.stringify(newcomer.state.kick))
+  check(
+    'death causes: no grace message, grace is off',
+    chatSince(ignoredAt, 'grace period').length === 0,
+    JSON.stringify(chatSince(ignoredAt, 'grace')),
+  )
+  const afterIgnored = (await rcon(`deathban check ${NEWCOMER}`)).replace(/\u00a7./g, '')
+  check('death causes: the ignored death was not counted', afterIgnored.includes('Deaths: 0/1'), JSON.stringify(afterIgnored))
+
+  // A fall (the vanilla /damage command, so the real damage source) is counted and
+  // bans for the rule's 20s, not the usual length.
+  await newcomer.until(() => newcomer.bot.health > 0, 'the new player to respawn')
+  const fellAt = Date.now()
+  const fell = await rcon(`damage ${NEWCOMER} 1000 minecraft:fall`)
+  check('death causes: the server applied fall damage', fell.includes('Applied'), fell)
+  await newcomer.until(() => newcomer.packet('set_title_subtitle', fellAt), 'the death-ban title for a fall')
+  const fallSubtitle = styled(newcomer.packet('set_title_subtitle', fellAt).data.text)
+  check('death causes: the fall ban lasts the rule\'s 20s', fallSubtitle === '<gray>Banned for <yellow>20s', fallSubtitle)
+  await newcomer.until(() => newcomer.state.kick, 'the kick after a fall', 12000)
+  pass('death causes: the fall death bans and kicks')
 }
 
 main()

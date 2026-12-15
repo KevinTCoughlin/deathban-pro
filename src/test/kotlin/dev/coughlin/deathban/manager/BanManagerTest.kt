@@ -1,6 +1,7 @@
 package dev.coughlin.deathban.manager
 
 import dev.coughlin.deathban.DeathBanPlugin
+import dev.coughlin.deathban.config.CauseRule
 import dev.coughlin.deathban.config.Messages
 import dev.coughlin.deathban.config.Settings
 import dev.coughlin.deathban.data.DeathRecord
@@ -292,6 +293,74 @@ class BanManagerTest {
         assertEquals(10, context.captured.poolMax)
         assertEquals(5, shared.getGlobalPool().lives)
         assertEquals("red", dataManager.get(player.uniqueId)!!.currentBan!!.poolId)
+    }
+
+    @Test
+    fun `a cause rule sets the ban's length and the damage type is kept`() {
+        val data = dataManager.getOrCreate(player.uniqueId)
+        data.offenseLevel = 2
+
+        // Offense 2 is 6h by default; a player kill doubles it.
+        manager.applyBan(player, data, "ENTITY_ATTACK", "minecraft:player_attack", CauseRule.Multiply(2.0))
+
+        val ban = dataManager.get(player.uniqueId)!!.currentBan!!
+        assertEquals(Duration.ofHours(12), Duration.between(ban.startTime, ban.endTime))
+        assertEquals(2, ban.offenseLevel)
+        val reloaded = PlayerDataManager(tempDir, Logger.getAnonymousLogger()).get(player.uniqueId)!!
+        assertEquals(ban, reloaded.currentBan)
+        assertEquals(
+            "minecraft:player_attack",
+            reloaded.history
+                .single()
+                .ban!!
+                .damageType,
+        )
+        assertEquals(
+            "ENTITY_ATTACK",
+            reloaded.history
+                .single()
+                .ban!!
+                .deathCause,
+        )
+    }
+
+    @Test
+    fun `a fixed ban-duration replaces the offense level's length`() {
+        val data = dataManager.getOrCreate(player.uniqueId)
+        data.offenseLevel = 5
+
+        manager.applyBan(player, data, "LAVA", "minecraft:lava", CauseRule.Fixed(Duration.ofMinutes(10)))
+
+        val ban = dataManager.get(player.uniqueId)!!.currentBan!!
+        assertEquals(Duration.ofMinutes(10), Duration.between(ban.startTime, ban.endTime))
+        assertEquals(5, ban.offenseLevel)
+    }
+
+    @Test
+    fun `a shared ban follows the cause rule too`() {
+        every { plugin.sharedLivesManager } returns null
+        manager.applySharedBan(player, "LAVA", "minecraft:lava", CauseRule.Multiply(0.5))
+        var ban = dataManager.get(player.uniqueId)!!.currentBan!!
+        // empty-pool-ban is 1h by default.
+        assertEquals(Duration.ofMinutes(30), Duration.between(ban.startTime, ban.endTime))
+        assertEquals("minecraft:lava", ban.damageType)
+
+        manager.pardon(player.uniqueId)
+        manager.applySharedBan(player, "LAVA", "minecraft:lava", CauseRule.Fixed(Duration.ofHours(3)))
+        ban = dataManager.get(player.uniqueId)!!.currentBan!!
+        assertEquals(Duration.ofHours(3), Duration.between(ban.startTime, ban.endTime))
+    }
+
+    @Test
+    fun `without a rule the ban is as long as before and old records load without a damage type`() {
+        val data = dataManager.getOrCreate(player.uniqueId)
+        data.offenseLevel = 1
+        manager.applyBan(player, data, "FALL")
+        val ban = dataManager.get(player.uniqueId)!!.currentBan!!
+        assertEquals(Duration.ofHours(1), Duration.between(ban.startTime, ban.endTime))
+        assertNull(ban.damageType)
+        val file = File(tempDir, "players/${player.uniqueId}.yml")
+        assertFalse(file.readText().contains("damage-type"), file.readText())
     }
 
     private fun blockRecordWrite() {

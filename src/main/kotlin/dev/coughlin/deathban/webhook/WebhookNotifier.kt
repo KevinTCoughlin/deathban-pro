@@ -97,7 +97,7 @@ class WebhookNotifier(
             "player" to player,
             "duration" to TimeUtil.formatDuration(Duration.between(ban.startTime, ban.endTime)),
             "offense_level" to ban.offenseLevel.toString(),
-            "cause" to cause(ban.deathCause),
+            "cause" to messages.causeText(ban.deathCause, ban.damageType),
             "pool" to (ban.poolId ?: ""),
             "return_epoch" to ban.endTime.epochSecond.toString(),
         )
@@ -113,14 +113,22 @@ class WebhookNotifier(
         post("pardon", "player" to player, "actor" to actor)
     }
 
-    /** A death took a life from a shared pool. */
+    /** A death of [cause] ([damageType], when known) took a life from a shared pool. */
     fun lifeLost(
         player: String,
         cause: String,
         pool: String,
         lives: Int,
         max: Int,
-    ) = livesChanged("lives-lost", "player" to player, "cause" to cause(cause), "pool" to pool, "lives" to "$lives", "max" to "$max")
+        damageType: String? = null,
+    ) = livesChanged(
+        "lives-lost",
+        "player" to player,
+        "cause" to messages.causeText(cause, damageType),
+        "pool" to pool,
+        "lives" to "$lives",
+        "max" to "$max",
+    )
 
     /** A player added a life to a shared pool. */
     fun lifeAdded(
@@ -172,7 +180,12 @@ class WebhookNotifier(
                     data.history.any { it.action == "EXPIRED" && it.ban == entry.ban }
             if (!ended || !enabled || !settings.events.expiry) continue
             val name = entry.name ?: plugin?.server?.getOfflinePlayer(playerId)?.name ?: playerId.toString()
-            post("expiry", "player" to name, "cause" to cause(entry.ban.deathCause), "pool" to (entry.ban.poolId ?: ""))
+            post(
+                "expiry",
+                "player" to name,
+                "cause" to messages.causeText(entry.ban.deathCause, entry.ban.damageType),
+                "pool" to (entry.ban.poolId ?: ""),
+            )
         }
     }
 
@@ -225,6 +238,4 @@ class WebhookNotifier(
             logger.fine("Discord webhook reply skipped: ${e.message}")
         }
     }
-
-    private fun cause(raw: String): String = raw.lowercase().replace('_', ' ')
 }

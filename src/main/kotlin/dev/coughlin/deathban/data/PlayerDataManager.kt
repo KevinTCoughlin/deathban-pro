@@ -160,6 +160,7 @@ class PlayerDataManager(
             config.set("current-ban.offense-level", ban.offenseLevel)
             config.set("current-ban.death-cause", ban.deathCause)
             config.set("current-ban.pool-id", ban.poolId)
+            config.set("current-ban.damage-type", ban.damageType)
         }
 
         val deathsList =
@@ -191,7 +192,7 @@ class PlayerDataManager(
                     "offense" to entry.ban?.offenseLevel,
                     "cause" to entry.ban?.deathCause,
                     "pool" to entry.ban?.poolId,
-                )
+                ) + listOfNotNull(entry.ban?.damageType?.let { "damage-type" to it })
             },
         )
         AtomicFileWriter.write(file, config.saveToString())
@@ -229,6 +230,7 @@ class PlayerDataManager(
                         offenseLevel = config.getInt("current-ban.offense-level"),
                         deathCause = config.getString("current-ban.death-cause") ?: "UNKNOWN",
                         poolId = config.getString("current-ban.pool-id"),
+                        damageType = config.getString("current-ban.damage-type"),
                     )
             } else {
                 logger.warning("Skipping corrupted ban record for $uuid (missing or invalid timestamps)")
@@ -268,6 +270,7 @@ class PlayerDataManager(
                             (entry["offense"] as Number).toInt(),
                             entry["cause"] as String,
                             entry["pool"] as? String,
+                            entry["damage-type"] as? String,
                         )
                     } else {
                         null

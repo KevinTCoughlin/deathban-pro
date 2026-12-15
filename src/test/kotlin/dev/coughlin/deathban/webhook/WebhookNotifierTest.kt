@@ -100,6 +100,40 @@ class WebhookNotifierTest {
     }
 
     @Test
+    fun `a cause named in messages yml is posted by that name, escaped`() {
+        File(tempDir, "messages.yml").writeText(
+            "death-causes:\n  names:\n    player_attack: '**another** player'\n" +
+                "discord:\n  expiry: '{player} ({cause}) is back.'\n",
+        )
+        messages.reload()
+        val notifier = notifier()
+        val end = Instant.now().plusSeconds(60)
+        val named = BanRecord(end.minusSeconds(3600), end, 1, "ENTITY_ATTACK", damageType = "minecraft:player_attack")
+        val id = UUID.randomUUID()
+        dataManager.getOrCreate(id).let {
+            it.currentBan = named
+            dataManager.save(it)
+        }
+        notifier.banned(id, "Alex", named)
+        notifier.lifeLost("Steve", "ENTITY_ATTACK", "global", 3, 10, "minecraft:player_attack")
+        // Unnamed types, and bans recorded before the type was stored, read as before.
+        notifier.lifeLost("Steve", "FIRE_TICK", "global", 2, 10, "minecraft:on_fire")
+        notifier.lifeLost("Steve", "FALL", "global", 1, 10)
+        notifier.checkExpiries(end.plusSeconds(1))
+
+        assertEquals(
+            listOf(
+                "**Alex** was death-banned for 1h (offense 1, \\*\\*another\\*\\* player). Back <t:${end.epochSecond}:R>.",
+                "Steve died (\\*\\*another\\*\\* player). The global pool has 3/10 lives left.",
+                "Steve died (fire tick). The global pool has 2/10 lives left.",
+                "Steve died (fall). The global pool has 1/10 lives left.",
+                "Alex (\\*\\*another\\*\\* player) is back.",
+            ),
+            posted,
+        )
+    }
+
+    @Test
     fun `an ended ban is posted once, a pardoned one is not`() {
         val notifier = notifier()
         val expiring = UUID.randomUUID()

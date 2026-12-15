@@ -1,6 +1,7 @@
 package dev.coughlin.deathban.manager
 
 import dev.coughlin.deathban.DeathBanPlugin
+import dev.coughlin.deathban.config.CauseRule
 import dev.coughlin.deathban.config.Messages
 import dev.coughlin.deathban.config.Settings
 import dev.coughlin.deathban.data.BanRecord
@@ -25,12 +26,18 @@ class BanManager(
 ) {
     private val totalBansIssued = AtomicInteger(0)
 
+    /**
+     * Bans [player] at [data]'s offense level. [rule] is the `death-causes` rule for the
+     * death of [damageType] that triggered it, which can change the ban's length.
+     */
     fun applyBan(
         player: Player,
         data: PlayerData,
         deathCause: String,
+        damageType: String? = null,
+        rule: CauseRule? = null,
     ) {
-        val duration = settings.getBanDuration(data.offenseLevel)
+        val duration = CauseRule.banDuration(rule, settings.getBanDuration(data.offenseLevel))
         val now = Instant.now()
 
         val ban =
@@ -39,6 +46,7 @@ class BanManager(
                 endTime = now.plus(duration),
                 offenseLevel = data.offenseLevel,
                 deathCause = deathCause,
+                damageType = damageType,
             )
 
         // The ban spends the deaths that reached the threshold. Left in place they would
@@ -101,11 +109,14 @@ class BanManager(
         plugin.webhook.banned(player.uniqueId, player.name, ban)
     }
 
+    /** Bans [player] for dying with their pool empty. [rule] is as for [applyBan]. */
     fun applySharedBan(
         player: Player,
         deathCause: String,
+        damageType: String? = null,
+        rule: CauseRule? = null,
     ) {
-        val duration = settings.sharedLivesEmptyPoolBan
+        val duration = CauseRule.banDuration(rule, settings.sharedLivesEmptyPoolBan)
         val now = Instant.now()
         // The pool that ran out: the player's team, or the global pool, as consumeLife chose.
         val pool = plugin.sharedLivesManager?.let { it.getPoolForPlayer(player.uniqueId) ?: it.getGlobalPool() }
@@ -117,6 +128,7 @@ class BanManager(
                 offenseLevel = 0, // Not used in shared mode
                 poolId = pool?.id ?: "global",
                 deathCause = deathCause,
+                damageType = damageType,
             )
 
         val data = dataManager.getOrCreate(player.uniqueId)

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Boot Paper with the built plugin and run the headless client test: the
 # death-ban title, the kick, the login denial, the return, a MiniMessage value,
-# the configuration errors and the new-player grace period. Then boot twice
-# more with a bad config.yml.
+# the configuration errors, the new-player grace period and death-cause rules.
+# Then boot twice more with a bad config.yml.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

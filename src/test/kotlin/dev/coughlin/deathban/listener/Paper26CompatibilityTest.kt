@@ -88,7 +88,7 @@ class Paper26CompatibilityTest {
         listener.onPlayerDeath(death)
 
         val recorded = slot<PlayerData>()
-        verify(exactly = 1) { banManager.applyBan(player, capture(recorded), "FIRE") }
+        verify(exactly = 1) { banManager.applyBan(player, capture(recorded), "FIRE", any(), any()) }
         assertEquals(listOf("FIRE"), recorded.captured.deaths.map { it.cause })
     }
 

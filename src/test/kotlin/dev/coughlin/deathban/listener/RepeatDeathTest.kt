@@ -82,7 +82,7 @@ class RepeatDeathTest {
         listener.onRespawn(respawn(player))
         listener.onPlayerDeath(death(player))
 
-        verify(exactly = 0) { banManager.applyBan(any(), any(), any()) }
+        verify(exactly = 0) { banManager.applyBan(any(), any(), any(), any(), any()) }
         assertEquals(1, data.offenseLevel)
         assertEquals(listOf("BANNED"), data.history.map { it.action })
         assertSame(ban, data.currentBan)
@@ -105,7 +105,7 @@ class RepeatDeathTest {
         listener.onPlayerDeath(death(player))
 
         verify(exactly = 0) { shared.consumeLife(any()) }
-        verify(exactly = 0) { banManager.applySharedBan(any(), any()) }
+        verify(exactly = 0) { banManager.applySharedBan(any(), any(), any(), any()) }
         assertEquals(livesBefore, pool.lives)
         assertEquals(listOf("BANNED"), data.history.map { it.action })
         assertSame(ban, data.currentBan)
@@ -124,7 +124,7 @@ class RepeatDeathTest {
         listener.onPlayerDeath(death(player))
 
         val recorded = slot<PlayerData>()
-        verify(exactly = 1) { banManager.applyBan(player, capture(recorded), "LAVA") }
+        verify(exactly = 1) { banManager.applyBan(player, capture(recorded), "LAVA", any(), any()) }
         assertEquals(2, recorded.captured.offenseLevel)
         assertEquals(listOf("LAVA"), recorded.captured.deaths.map { it.cause })
     }

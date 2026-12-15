@@ -13,8 +13,13 @@ enum class BanMode {
     SHARED,
 }
 
+/**
+ * config.yml, validated. [damageTypes] are the damage type keys `death-causes` may name:
+ * the server's registry at runtime, the Paper API's vanilla list by default.
+ */
 class Settings(
     config: FileConfiguration,
+    damageTypes: Set<String> = DamageTypes.API,
 ) : OffenseConfig {
     private val errors = mutableListOf<String>()
 
@@ -76,6 +81,17 @@ class Settings(
         }
 
     val webhook: WebhookSettings = loadWebhook(config)
+
+    /** Per-cause rules. Without a `death-causes` section every death counts, as before. */
+    val deathCauses: DeathCauseRules =
+        if (config.contains("death-causes", true)) {
+            if (config.get("death-causes") != null && !config.isConfigurationSection("death-causes")) {
+                reject("death-causes must be a section with types, killed-by-player or environment")
+            }
+            DeathCauseRules.parse(config.getConfigurationSection("death-causes"), damageTypes, ::reject)
+        } else {
+            DeathCauseRules.NONE
+        }
 
     init {
         if (errors.isNotEmpty()) {
@@ -202,12 +218,19 @@ class Settings(
 internal fun reloadSettings(
     config: () -> FileConfiguration,
     reload: () -> Unit,
+): Settings = reloadSettings(config, DamageTypes.API, reload)
+
+/** [reloadSettings], with the damage types `death-causes` may name. */
+internal fun reloadSettings(
+    config: () -> FileConfiguration,
+    damageTypes: Set<String>,
+    reload: () -> Unit,
 ): Settings {
     val snapshot = config().saveToString()
     reload()
     val reloaded = config()
     return try {
-        Settings(reloaded)
+        Settings(reloaded, damageTypes)
     } catch (e: IllegalArgumentException) {
         reloaded.loadFromString(snapshot)
         throw e

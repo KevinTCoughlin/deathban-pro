@@ -86,6 +86,41 @@ grace-period:
   duration: 1h
 
 # =============================================================================
+# DEATH CAUSES
+# =============================================================================
+# Rules for deaths by cause. Without any, every death counts the same, as before.
+# A rule is one of:
+#   ignore               the death is not recorded, costs no shared life, bans no
+#                        one, and is not an offense (the offense level and the
+#                        offense-reset clock are untouched). The player is told.
+#   count                the death counts as usual (to exempt a type from the
+#                        killed-by-player or environment rule below)
+#   multiplier: 2        the death counts, and if it triggers a ban, the ban is
+#                        this many times as long (above 0, at most 100)
+#   ban-duration: 30m    the death counts, and if it triggers a ban, the ban lasts
+#                        this long instead of the ban-durations / empty-pool-ban one
+# Only the death that triggers a ban changes its length. The offense level still
+# goes up for that ban.
+#
+# types: rules by Minecraft damage type, such as out_of_world (the void), lava,
+# fall, player_attack, arrow, mob_attack, drown, in_fire, on_fire, explosion or
+# generic_kill (/kill). Datapack damage types work with their namespace
+# (mypack:spikes). Old DamageCause names such as VOID are refused with a hint.
+# killed-by-player: the rule when a player gets the kill (Minecraft's killer, so
+# also a player who knocked them into lava or the void just before).
+# environment: the rule for every other death, mobs included.
+# A rule under types wins over killed-by-player and environment.
+# The new-player grace period comes first: a death in it never counts.
+# Names for causes in messages and Discord posts: death-causes in messages.yml.
+death-causes:
+  types: {}
+  # Example: void deaths (a parkour event) do not count; PvP bans are twice as long.
+  # types:
+  #   out_of_world: ignore
+  # killed-by-player:
+  #   multiplier: 2
+
+# =============================================================================
 # DISCORD WEBHOOK
 # =============================================================================
 # Posts bans, ban expiry, pardons and shared-lives changes to a Discord channel.

@@ -79,10 +79,16 @@ data class LocationData(
     }
 }
 
+/**
+ * [deathCause] is the cause as always recorded (FALL, LAVA). [damageType] is the damage
+ * type key of the death (`minecraft:fall`), used for cause names in messages.yml; null in
+ * bans recorded before it was stored.
+ */
 data class BanRecord(
     val startTime: Instant,
     val endTime: Instant,
     val offenseLevel: Int,
     val deathCause: String,
     val poolId: String? = null,
+    val damageType: String? = null,
 )
