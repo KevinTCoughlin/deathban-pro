@@ -1,0 +1,12 @@
+# A test-only plugin for scripts/e2e/run.sh that uses DeathBan Pro's API the way
+# another plugin would. Built by `./gradlew apiProbeJar`; never released.
+name: DeathBanApiProbe
+version: '1'
+main: dev.coughlin.apiprobe.ApiProbePlugin
+api-version: '26.3'
+depend: [DeathBanPro]
+description: Uses the DeathBan Pro API in the end-to-end test
+commands:
+  apiprobe:
+    description: Query or pardon through the DeathBan Pro API
+    usage: /<command> <status|pardon> <player>

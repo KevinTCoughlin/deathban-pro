@@ -1,5 +1,7 @@
 # DeathBan Pro - API Reference
 
+> This page describes the plugin's internal classes, which can change in any release. Other plugins should use the public API in `dev.coughlin.deathban.api` instead: see [API.md](API.md).
+
 This document provides comprehensive API reference for DeathBan Pro, including event hooks, manager interfaces, and code examples for developers who want to integrate with or extend the plugin.
 
 ## Table of Contents

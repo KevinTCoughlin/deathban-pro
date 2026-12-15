@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Boot Paper with the built plugin and run the headless client test: the
 # death-ban title, the kick, the login denial, the return, a MiniMessage value,
-# the configuration errors, the new-player grace period and death-cause rules.
-# Then boot twice more with a bad config.yml.
+# the configuration errors, the new-player grace period, death-cause rules, and
+# the plugin API through a test plugin. Then boot twice more with a bad config.yml.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -40,6 +40,12 @@ if [[ -z "${plugin_jar}" ]]; then
 fi
 if [[ ! -f "${plugin_jar}" ]]; then
   echo "Plugin jar not found: ${plugin_jar}" >&2
+  exit 1
+fi
+# A test-only plugin that uses the plugin API, built by ./gradlew build (apiProbeJar).
+probe_jar="${E2E_API_PROBE_JAR:-${ROOT}/build/libs/e2e/DeathBanApiProbe.jar}"
+if [[ ! -f "${probe_jar}" ]]; then
+  echo "API probe plugin not found: ${probe_jar}. Run ./gradlew build or ./gradlew apiProbeJar." >&2
   exit 1
 fi
 
@@ -186,6 +192,7 @@ if ! echo "${paper_sha}  ${paper_jar}" | sha256sum -c --status 2>/dev/null; then
   echo "${paper_sha}  ${paper_jar}" | sha256sum -c --status
 fi
 cp "${plugin_jar}" "${work}/plugins/DeathBanPro.jar"
+cp "${probe_jar}" "${work}/plugins/DeathBanApiProbe.jar"
 
 boot
 if ! wait_done 1; then

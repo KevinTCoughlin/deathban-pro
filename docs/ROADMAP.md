@@ -130,7 +130,7 @@ Basic player statistics tracking.
 ### Medium Priority
 
 - [ ] Web panel for ban management
-- [ ] API for other plugins
+- [x] API for other plugins: `DeathBanApi` and events in `dev.coughlin.deathban.api`, implemented by `manager/DeathBanService.kt` (docs/API.md)
 - [x] Custom death causes configuration: `death-causes` in config.yml, parsed in `config/DeathCauses.kt` (README, "Death causes")
 - [x] Grace period for new players
 - [ ] Appeal system

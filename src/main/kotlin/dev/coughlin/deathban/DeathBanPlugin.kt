@@ -12,6 +12,9 @@ import dev.coughlin.deathban.data.PlayerDataManager
 import dev.coughlin.deathban.listener.DeathListener
 import dev.coughlin.deathban.listener.JoinListener
 import dev.coughlin.deathban.manager.BanManager
+import dev.coughlin.deathban.manager.DeathBanService
+import dev.coughlin.deathban.manager.EventCaller
+import dev.coughlin.deathban.manager.ExpiryWatcher
 import dev.coughlin.deathban.manager.OffenseManager
 import dev.coughlin.deathban.manager.SharedLivesManager
 import dev.coughlin.deathban.theme.ThemeManager
@@ -52,6 +55,12 @@ class DeathBanPlugin : JavaPlugin() {
     lateinit var webhook: WebhookNotifier
         private set
 
+    /** Fires the plugin API's events, on the server thread. */
+    val events: EventCaller = EventCaller.bukkit { server }
+
+    lateinit var expiries: ExpiryWatcher
+        private set
+
     private lateinit var joinListener: JoinListener
     private var unregisterExpansion: (() -> Unit)? = null
     private var updateNotification: Component? = null
@@ -89,7 +98,16 @@ class DeathBanPlugin : JavaPlugin() {
         // Discord notifications run on their own thread; this only starts it when configured.
         webhook = WebhookNotifier(this, logger, messages, dataManager)
         webhook.configure(settings.webhook)
-        server.scheduler.runTaskTimer(this, Runnable { webhook.checkExpiries() }, EXPIRY_CHECK_TICKS, EXPIRY_CHECK_TICKS)
+        expiries = ExpiryWatcher(dataManager, events, runAsync = { server.scheduler.runTaskAsynchronously(this, it) })
+        server.scheduler.runTaskTimer(
+            this,
+            Runnable {
+                webhook.checkExpiries()
+                expiries.check()
+            },
+            EXPIRY_CHECK_TICKS,
+            EXPIRY_CHECK_TICKS,
+        )
 
         // Initialize managers
         offenseManager = OffenseManager(settings)
@@ -104,8 +122,12 @@ class DeathBanPlugin : JavaPlugin() {
                     settings.sharedLivesDefault,
                     settings.sharedLivesMax,
                     this,
+                    events,
                 )
         }
+
+        // The plugin API. It reads the managers on each call, so it survives reload.
+        DeathBanService.register(server.servicesManager, this)
 
         // Register listeners
         registerListeners()
@@ -156,6 +178,7 @@ class DeathBanPlugin : JavaPlugin() {
     override fun onDisable() {
         // Enable can fail before managers exist. Bukkit still calls onDisable after that.
         server.scheduler.cancelTasks(this)
+        server.servicesManager.unregisterAll(this)
         HandlerList.unregisterAll(this)
         unregisterExpansion?.invoke()
         unregisterExpansion = null
@@ -203,6 +226,7 @@ class DeathBanPlugin : JavaPlugin() {
                     settings.sharedLivesDefault,
                     settings.sharedLivesMax,
                     this,
+                    events,
                 )
             } else {
                 null
@@ -362,7 +386,7 @@ class DeathBanPlugin : JavaPlugin() {
          */
         const val SPIGOT_RESOURCE_ID = 0
 
-        /** How often ended bans are checked for the Discord expiry message: 10 seconds. */
+        /** How often ended bans are checked for the Discord expiry message and event: 10 seconds. */
         private const val EXPIRY_CHECK_TICKS = 200L
     }
 }

@@ -22,6 +22,7 @@ Hardcore-style death penalties for Minecraft servers. When players die, they rec
 - **New-Player Grace Period** - Optionally, deaths do not count for a while after a player first joins
 - **Discord Notifications** - Optional webhook posts for bans, ban expiry, pardons, and shared-lives changes
 - **Death-Cause Rules** - Optionally, ignore some causes (the void during a parkour event) or lengthen bans for others (PvP)
+- **Plugin API** - Other plugins can query bans, pardon, add shared lives, and listen to (or cancel) bans
 - **Full Customization** - All messages, durations, and thresholds are configurable
 
 ## Requirements
@@ -213,6 +214,10 @@ Install a PlaceholderAPI version compatible with your Minecraft server alongside
 
 Callbacks run on the server thread and use cached player data without file reads. Unknown placeholders, missing player context, and asynchronous requests remain unresolved. Uncached players use initial values; offline historical lookups should use `/deathban history` or `/deathban check`. Reloading DeathBan Pro updates the expansion's settings automatically; reloading PlaceholderAPI keeps it registered.
 
+## Plugin API
+
+Other plugins can use DeathBan Pro through `DeathBanApi` from Bukkit's services manager (`depend` or `softdepend` on `DeathBanPro`): ask whether a player is banned, until when, their offense level, history, shared pool and grace period, pardon a player, or add a life to a pool. Pardons and lives go through the same code as the commands, so history and Discord posts stay the same. Bukkit events tell them when a ban is about to happen (cancellable, with a changeable length), happened, was pardoned or expired, and when a shared pool's lives change. Cancelling a ban is no offense. The API is experimental (version 1). See [docs/API.md](docs/API.md).
+
 ## Themes
 
 DeathBan Pro includes a theme system for customizing the visual and audio experience:
@@ -238,7 +243,8 @@ Create custom themes by implementing the `Theme` interface and packaging as a JA
 
 ## Documentation
 
-- **[API Reference](docs/API_REFERENCE.md)** - Complete API documentation with code examples for DeathListener, BanManager, OffenseManager, PlayerDataManager, and SharedLivesManager
+- **[Plugin API](docs/API.md)** - The public API and events for other plugins, with an example listener
+- **[API Reference](docs/API_REFERENCE.md)** - Internal API documentation with code examples for DeathListener, BanManager, OffenseManager, PlayerDataManager, and SharedLivesManager
 - **[Architecture Guide](docs/ARCHITECTURE.md)** - System design, component interactions, data flows, and concurrency model
 - **[Development Guide](docs/DEVELOPMENT_GUIDE.md)** - Building from source, running tests, IDE setup, and extending the plugin
 - **[Troubleshooting Guide](docs/TROUBLESHOOTING.md)** - Common issues, debug logging, performance tuning, and data recovery

@@ -167,8 +167,23 @@ tasks {
         }
     }
 
+    // A test-only plugin that uses the plugin API from the outside, for scripts/e2e/run.sh.
+    // Built from the test source set; not part of the release.
+    val apiProbeJar =
+        register<Jar>("apiProbeJar") {
+            description = "Build the e2e test plugin that uses the DeathBan Pro API"
+            archiveFileName.set("DeathBanApiProbe.jar")
+            destinationDirectory.set(layout.buildDirectory.dir("libs/e2e"))
+            from(sourceSets.test.get().output) {
+                include("dev/coughlin/apiprobe/**")
+            }
+            from("src/test/resources/apiprobe") {
+                include("plugin.yml")
+            }
+        }
+
     build {
-        dependsOn(shadowJar)
+        dependsOn(shadowJar, apiProbeJar)
     }
 
     processResources {

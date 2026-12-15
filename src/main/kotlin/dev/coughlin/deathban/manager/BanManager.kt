@@ -1,6 +1,9 @@
 package dev.coughlin.deathban.manager
 
 import dev.coughlin.deathban.DeathBanPlugin
+import dev.coughlin.deathban.api.DeathBanBanEvent
+import dev.coughlin.deathban.api.DeathBanPardonEvent
+import dev.coughlin.deathban.api.DeathBanPreBanEvent
 import dev.coughlin.deathban.config.CauseRule
 import dev.coughlin.deathban.config.Messages
 import dev.coughlin.deathban.config.Settings
@@ -14,6 +17,7 @@ import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerKickEvent
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -28,7 +32,9 @@ class BanManager(
 
     /**
      * Bans [player] at [data]'s offense level. [rule] is the `death-causes` rule for the
-     * death of [damageType] that triggered it, which can change the ban's length.
+     * death of [damageType] that triggered it, which can change the ban's length. A
+     * [DeathBanPreBanEvent] listener can change it too, or cancel the ban: then nothing
+     * is saved and this returns null.
      */
     fun applyBan(
         player: Player,
@@ -36,8 +42,9 @@ class BanManager(
         deathCause: String,
         damageType: String? = null,
         rule: CauseRule? = null,
-    ) {
-        val duration = CauseRule.banDuration(rule, settings.getBanDuration(data.offenseLevel))
+    ): BanRecord? {
+        val computed = CauseRule.banDuration(rule, settings.getBanDuration(data.offenseLevel))
+        val duration = approve(player, deathCause, damageType, data.offenseLevel, null, computed) ?: return null
         val now = Instant.now()
 
         val ban =
@@ -106,20 +113,25 @@ class BanManager(
         )
 
         plugin.logger.info("Banned ${player.name} for ${TimeUtil.formatDuration(duration)} (offense level ${data.offenseLevel})")
-        plugin.webhook.banned(player.uniqueId, player.name, ban)
+        banned(player, ban)
+        return ban
     }
 
-    /** Bans [player] for dying with their pool empty. [rule] is as for [applyBan]. */
+    /**
+     * Bans [player] for dying with their pool empty. [rule] is as for [applyBan], and so
+     * is the [DeathBanPreBanEvent]: null when a listener cancelled the ban.
+     */
     fun applySharedBan(
         player: Player,
         deathCause: String,
         damageType: String? = null,
         rule: CauseRule? = null,
-    ) {
-        val duration = CauseRule.banDuration(rule, settings.sharedLivesEmptyPoolBan)
-        val now = Instant.now()
+    ): BanRecord? {
         // The pool that ran out: the player's team, or the global pool, as consumeLife chose.
         val pool = plugin.sharedLivesManager?.let { it.getPoolForPlayer(player.uniqueId) ?: it.getGlobalPool() }
+        val computed = CauseRule.banDuration(rule, settings.sharedLivesEmptyPoolBan)
+        val duration = approve(player, deathCause, damageType, 0, pool?.id ?: "global", computed) ?: return null
+        val now = Instant.now()
 
         val ban =
             BanRecord(
@@ -187,7 +199,39 @@ class BanManager(
         )
 
         plugin.logger.info("Banned ${player.name} for ${TimeUtil.formatDuration(duration)} (shared pool empty)")
+        banned(player, ban)
+        return ban
+    }
+
+    /**
+     * Fires [DeathBanPreBanEvent] for a ban of [computed] length. Returns the length a
+     * listener left it at, or null when one cancelled the ban.
+     */
+    private fun approve(
+        player: Player,
+        deathCause: String,
+        damageType: String?,
+        offenseLevel: Int,
+        poolId: String?,
+        computed: Duration,
+    ): Duration? {
+        val event = DeathBanPreBanEvent(player, deathCause, damageType, offenseLevel, poolId, computed)
+        plugin.events.call(event)
+        if (event.isCancelled) {
+            plugin.logger.info("A plugin cancelled the death ban of ${player.name}")
+            return null
+        }
+        return event.duration
+    }
+
+    /** After a ban is saved: Discord, the expiry watch, and [DeathBanBanEvent]. */
+    private fun banned(
+        player: Player,
+        ban: BanRecord,
+    ) {
         plugin.webhook.banned(player.uniqueId, player.name, ban)
+        plugin.expiries.watch(player.uniqueId, ban)
+        plugin.events.call(DeathBanBanEvent(player, BanView(ban)))
     }
 
     private fun scheduleKick(
@@ -215,6 +259,7 @@ class BanManager(
     ): Boolean {
         val data = dataManager.get(uuid) ?: return false
         if (!data.isBanned()) return false
+        val ban = data.currentBan ?: return false
 
         val committed =
             data.snapshot().also {
@@ -230,6 +275,7 @@ class BanManager(
 
         dataManager.save(committed)
         plugin.webhook.pardoned(uuid, playerName ?: uuid.toString(), actor ?: "an admin")
+        plugin.events.call(DeathBanPardonEvent(uuid, playerName, actor, BanView(ban)))
         return true
     }
 

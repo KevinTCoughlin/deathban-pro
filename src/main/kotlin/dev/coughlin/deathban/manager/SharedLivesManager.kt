@@ -1,5 +1,7 @@
 package dev.coughlin.deathban.manager
 
+import dev.coughlin.deathban.api.DeathBanPoolChangeEvent
+import dev.coughlin.deathban.api.PoolChangeReason
 import dev.coughlin.deathban.data.AtomicFileWriter
 import dev.coughlin.deathban.data.SharedLivesPool
 import dev.coughlin.deathban.data.YamlFiles
@@ -17,6 +19,7 @@ class SharedLivesManager(
     private val defaultLives: Int,
     private val maxLives: Int,
     private val plugin: Plugin? = null,
+    private val events: EventCaller = EventCaller.NONE,
 ) {
     private val poolsFile = File(dataFolder, "shared-lives.yml")
     private val pools = mutableMapOf<String, SharedLivesPool>()
@@ -57,10 +60,12 @@ class SharedLivesManager(
     fun consumeLife(uuid: UUID): Boolean {
         val pool = getPoolForPlayer(uuid) ?: getGlobalPool()
         if (pool.isEmpty()) return false
+        val before = pool.lives
         commit {
             pool.removeLife()
         }
         logger.info("Life consumed from pool '${pool.id}'. Remaining: ${pool.lives}/${pool.maxLives}")
+        changed(pool, before, PoolChangeReason.DEATH, uuid)
         return true
     }
 
@@ -70,10 +75,12 @@ class SharedLivesManager(
     ): Boolean {
         val pool = poolId?.let { getOrCreatePool(it) } ?: getPoolForPlayer(uuid) ?: getGlobalPool()
         if (pool.isFull()) return false
+        val before = pool.lives
         commit {
             pool.addLife(uuid)
         }
         logger.info("Life added to pool '${pool.id}' by $uuid. Total: ${pool.lives}/${pool.maxLives}")
+        changed(pool, before, PoolChangeReason.ADD, uuid)
         return true
     }
 
@@ -123,11 +130,23 @@ class SharedLivesManager(
         amount: Int,
     ) {
         val pool = getOrCreatePool(poolId)
+        val before = pool.lives
         commit {
             pool.lives = amount.coerceIn(0, pool.maxLives)
             pool.lastModified = Instant.now()
         }
         logger.info("Pool '${pool.id}' lives set to ${pool.lives}/${pool.maxLives}")
+        if (pool.lives != before) changed(pool, before, PoolChangeReason.SET, null)
+    }
+
+    /** Fires [DeathBanPoolChangeEvent] once [pool]'s change is saved. */
+    private fun changed(
+        pool: SharedLivesPool,
+        before: Int,
+        reason: PoolChangeReason,
+        playerId: UUID?,
+    ) {
+        events.call(DeathBanPoolChangeEvent(PoolView.of(pool), before, reason, playerId))
     }
 
     fun getAllPools(): List<SharedLivesPool> = pools.values.toList()

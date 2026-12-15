@@ -168,7 +168,12 @@ class DeathListener(
         // Check if ban should be triggered
         if (offenseManager.shouldTriggerBan(data)) {
             data.offenseLevel++
-            banManager.applyBan(player, data, deathCause, cause.damageType, settings.deathCauses.ruleFor(cause))
+            if (banManager.applyBan(player, data, deathCause, cause.damageType, settings.deathCauses.ruleFor(cause)) == null) {
+                // A plugin cancelled the ban (DeathBanPreBanEvent). That is no offense: the
+                // level goes back, and the death is kept, as one below the threshold is.
+                data.offenseLevel--
+                dataManager.save(data)
+            }
         } else {
             // Persist the death before displaying the resulting remaining lives.
             dataManager.save(data)
@@ -206,10 +211,11 @@ class DeathListener(
 
             debug("Shared life consumed for ${player.name}. Pool: ${pool.lives}/${pool.maxLives}")
         } else {
-            // Pool is empty - apply ban
-            banManager.applySharedBan(player, deathCause, cause.damageType, settings.deathCauses.ruleFor(cause))
-            player.sendMessage(messages.getPoolEmpty())
-            debug("Shared pool empty - banning ${player.name}")
+            // Pool is empty - apply ban, unless a plugin cancels it (DeathBanPreBanEvent).
+            if (banManager.applySharedBan(player, deathCause, cause.damageType, settings.deathCauses.ruleFor(cause)) != null) {
+                player.sendMessage(messages.getPoolEmpty())
+                debug("Shared pool empty - banning ${player.name}")
+            }
         }
     }
 
