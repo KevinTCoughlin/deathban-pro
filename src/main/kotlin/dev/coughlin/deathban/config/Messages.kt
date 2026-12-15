@@ -73,6 +73,29 @@ class Messages(
      */
     fun discordTemplate(key: String): String = config.getString("discord.$key").orEmpty()
 
+    /**
+     * The name `death-causes.names` gives [damageType] (`minecraft:out_of_world` or its
+     * short form `out_of_world`), or null when it has none. Plain text.
+     */
+    fun causeName(damageType: String?): String? {
+        val type = damageType ?: return null
+        val name = config.getString("death-causes.names.${type.removePrefix("minecraft:")}") ?: config.getString("death-causes.names.$type")
+        return name?.takeIf { it.isNotBlank() }
+    }
+
+    /** The configured name of a death cause, or the recorded cause in lower case (`fall`, `fire tick`). */
+    fun causeText(
+        legacyCause: String,
+        damageType: String?,
+    ): String = causeName(damageType) ?: legacyCause.lowercase().replace('_', ' ')
+
+    /** The damage types `death-causes.names` names, as written. */
+    fun causeNameKeys(): Set<String> = config.getConfigurationSection("death-causes.names")?.getKeys(false).orEmpty()
+
+    /** Told to a player whose death was of an ignored cause, or null when the message is empty. */
+    fun getCauseIgnored(cause: String): Component? =
+        config.getString("death-causes.ignored")?.takeIf { it.isNotBlank() }?.let { prefixed("death-causes.ignored", "cause" to cause) }
+
     fun getBanTitle(): Component = get("ban.title")
 
     fun getBanSubtitle(duration: Duration): Component = get("ban.subtitle", "duration" to TimeUtil.formatDuration(duration))

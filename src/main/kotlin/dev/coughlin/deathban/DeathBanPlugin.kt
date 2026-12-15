@@ -3,6 +3,7 @@ package dev.coughlin.deathban
 import dev.coughlin.deathban.command.DeathBanCommand
 import dev.coughlin.deathban.command.DeathBanTabCompleter
 import dev.coughlin.deathban.config.BanMode
+import dev.coughlin.deathban.config.DamageTypes
 import dev.coughlin.deathban.config.Messages
 import dev.coughlin.deathban.config.Settings
 import dev.coughlin.deathban.config.reloadSettings
@@ -66,7 +67,7 @@ class DeathBanPlugin : JavaPlugin() {
         // instead of continuing with a half-initialized server.
         try {
             requireValidYaml(File(dataFolder, "config.yml"))
-            settings = Settings(config)
+            settings = Settings(config, DamageTypes.fromRegistry())
         } catch (e: IllegalArgumentException) {
             logger.severe("Invalid config.yml: ${e.message}")
             logger.severe("DeathBan Pro was not enabled. Fix plugins/DeathBanPro/config.yml and restart.")
@@ -74,6 +75,7 @@ class DeathBanPlugin : JavaPlugin() {
             return
         }
         messages = Messages(File(dataFolder, "messages.yml"))
+        warnUnknownCauseNames()
 
         // Initialize theme manager
         themeManager = ThemeManager(dataFolder, logger)
@@ -174,12 +176,13 @@ class DeathBanPlugin : JavaPlugin() {
 
     fun reload() {
         settings =
-            reloadSettings({ config }) {
+            reloadSettings({ config }, DamageTypes.fromRegistry()) {
                 // Bukkit loads a file it cannot parse as empty. Report the YAML error instead.
                 requireValidYaml(File(dataFolder, "config.yml"))
                 reloadConfig()
             }
         messages.reload()
+        warnUnknownCauseNames()
         themeManager.reload()
         themeManager.setActiveTheme(settings.themeId)
         webhook.configure(settings.webhook)
@@ -209,6 +212,22 @@ class DeathBanPlugin : JavaPlugin() {
         unregisterListeners()
         registerListeners()
         registerCommands()
+    }
+
+    /**
+     * Cause names in messages.yml only change wording, so a damage type the server does
+     * not know is a warning, not a refused file. config.yml's death-causes rules are
+     * refused instead.
+     */
+    private fun warnUnknownCauseNames() {
+        val known = DamageTypes.fromRegistry()
+        val unknown = messages.causeNameKeys().filter { DamageTypes.normalize(it) !in known }
+        if (unknown.isNotEmpty()) {
+            logger.warning(
+                "messages.yml death-causes.names: unknown damage type ${unknown.joinToString { "'$it'" }}; " +
+                    "those names are never shown. Use Minecraft's damage types, such as out_of_world or player_attack.",
+            )
+        }
     }
 
     private fun unregisterListeners() {

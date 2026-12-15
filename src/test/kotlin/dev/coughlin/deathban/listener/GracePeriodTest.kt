@@ -100,7 +100,7 @@ class GracePeriodTest {
 
         die(listener, player(Instant.now().minus(Duration.ofMinutes(10))))
 
-        verify(exactly = 0) { banManager.applyBan(any(), any(), any()) }
+        verify(exactly = 0) { banManager.applyBan(any(), any(), any(), any(), any()) }
         assertEquals(null, dataManager.get(uuid))
         val message = plain(sent.single())
         assertTrue(message.contains("this death did not count"), message)
@@ -117,7 +117,7 @@ class GracePeriodTest {
 
         die(listener, player(Instant.now().minus(Duration.ofHours(2))))
 
-        verify(exactly = 1) { banManager.applyBan(any(), any(), "FALL") }
+        verify(exactly = 1) { banManager.applyBan(any(), any(), "FALL", any(), any()) }
     }
 
     @Test
@@ -130,7 +130,7 @@ class GracePeriodTest {
 
         die(listener, player(Instant.now()))
 
-        verify(exactly = 1) { banManager.applyBan(any(), any(), "FALL") }
+        verify(exactly = 1) { banManager.applyBan(any(), any(), "FALL", any(), any()) }
     }
 
     @Test
@@ -154,12 +154,12 @@ class GracePeriodTest {
 
         die(listener, player(Instant.now()))
         assertEquals(5, shared.getGlobalPool().lives)
-        verify(exactly = 0) { webhook.lifeLost(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { webhook.lifeLost(any(), any(), any(), any(), any(), any()) }
 
         // Past it, the death takes a life and is posted.
         die(listener, player(Instant.now().minus(Duration.ofDays(1))))
         assertEquals(4, shared.getGlobalPool().lives)
-        verify(exactly = 1) { webhook.lifeLost("Newbie", "FALL", "global", 4, 10) }
+        verify(exactly = 1) { webhook.lifeLost("Newbie", "FALL", "global", 4, 10, any()) }
     }
 
     @Test

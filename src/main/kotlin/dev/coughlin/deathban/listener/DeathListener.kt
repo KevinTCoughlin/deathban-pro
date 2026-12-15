@@ -1,6 +1,7 @@
 package dev.coughlin.deathban.listener
 
 import dev.coughlin.deathban.config.BanMode
+import dev.coughlin.deathban.config.DeathCause
 import dev.coughlin.deathban.config.Messages
 import dev.coughlin.deathban.config.Settings
 import dev.coughlin.deathban.data.DeathRecord
@@ -57,6 +58,15 @@ class DeathListener(
             return
         }
 
+        // An ignored cause, like grace: not recorded, no shared life, no ban, no offense.
+        // The offense-reset clock is untouched too, since lastDeathTime is not set.
+        val cause = causeOf(event)
+        if (settings.deathCauses.isIgnored(cause)) {
+            debug("${player.name} died of ${cause.damageType ?: cause.legacyCause}, an ignored cause, skipping")
+            messages.getCauseIgnored(messages.causeText(cause.legacyCause, cause.damageType))?.let(player::sendMessage)
+            return
+        }
+
         // Prevent concurrent processing
         if (!processingDeaths.add(player.uniqueId)) {
             plugin.logger.warning("Skipping duplicate death event for ${player.name}")
@@ -64,7 +74,7 @@ class DeathListener(
         }
 
         try {
-            processDeath(player, event)
+            processDeath(player, event, cause)
         } catch (e: Exception) {
             processingDeaths.remove(player.uniqueId)
             throw e
@@ -83,9 +93,30 @@ class DeathListener(
         processingDeaths.remove(event.player.uniqueId)
     }
 
+    /**
+     * The death's cause. The recorded name is still the DamageCause name (FALL), as in
+     * existing history and messages. Rules and display names use the damage type from
+     * Paper's DamageSource, the API that replaces DamageCause.
+     */
+    private fun causeOf(event: PlayerDeathEvent): DeathCause {
+        // Penalties run only from this death event. Build 228 reports in-fire damage as a
+        // block damage event, which is still just lastDamageCause on the one death.
+        // A second damage listener would charge that same fatal hit again.
+        val legacy =
+            event.entity.lastDamageCause
+                ?.cause
+                ?.name ?: "UNKNOWN"
+        val damageType =
+            event.damageSource.damageType.key
+                .asString()
+                .takeIf { it.isNotEmpty() }
+        return DeathCause(legacy, damageType, killedByPlayer = event.entity.killer != null)
+    }
+
     private fun processDeath(
         player: Player,
         event: PlayerDeathEvent,
+        cause: DeathCause,
     ) {
         // The kick for this ban is still pending. Another death in that delay, such as
         // instant respawn into the same hazard, must not raise the offense, debit a shared
@@ -96,25 +127,18 @@ class DeathListener(
             return
         }
 
-        // Penalties run only from this death event. Build 228 reports in-fire damage as a
-        // block damage event, which is still just lastDamageCause on the one death.
-        // A second damage listener would charge that same fatal hit again.
-        val deathCause =
-            event.entity.lastDamageCause
-                ?.cause
-                ?.name ?: "UNKNOWN"
-
         when (settings.mode) {
-            BanMode.INDIVIDUAL -> processIndividualDeath(player, event, deathCause)
-            BanMode.SHARED -> processSharedDeath(player, deathCause)
+            BanMode.INDIVIDUAL -> processIndividualDeath(player, event, cause)
+            BanMode.SHARED -> processSharedDeath(player, cause)
         }
     }
 
     private fun processIndividualDeath(
         player: Player,
         event: PlayerDeathEvent,
-        deathCause: String,
+        cause: DeathCause,
     ) {
+        val deathCause = cause.legacyCause
         val data = dataManager.getOrCreate(player.uniqueId).snapshot()
 
         // Check for offense reset before processing
@@ -144,7 +168,7 @@ class DeathListener(
         // Check if ban should be triggered
         if (offenseManager.shouldTriggerBan(data)) {
             data.offenseLevel++
-            banManager.applyBan(player, data, deathCause)
+            banManager.applyBan(player, data, deathCause, cause.damageType, settings.deathCauses.ruleFor(cause))
         } else {
             // Persist the death before displaying the resulting remaining lives.
             dataManager.save(data)
@@ -161,15 +185,16 @@ class DeathListener(
 
     private fun processSharedDeath(
         player: Player,
-        deathCause: String,
+        cause: DeathCause,
     ) {
         val manager = sharedLivesManager ?: return
+        val deathCause = cause.legacyCause
 
         // Try to consume a life from the pool
         if (manager.consumeLife(player.uniqueId)) {
             val pool = manager.getPoolForPlayer(player.uniqueId) ?: manager.getGlobalPool()
             player.sendMessage(messages.getLifeConsumed(pool.lives, pool.maxLives))
-            webhook?.lifeLost(player.name, deathCause, pool.id, pool.lives, pool.maxLives)
+            webhook?.lifeLost(player.name, deathCause, pool.id, pool.lives, pool.maxLives, cause.damageType)
 
             // Warn if pool is getting low. The pool counts lives still to spend, and a
             // death bans only once it is empty, so an empty pool is the final life.
@@ -182,7 +207,7 @@ class DeathListener(
             debug("Shared life consumed for ${player.name}. Pool: ${pool.lives}/${pool.maxLives}")
         } else {
             // Pool is empty - apply ban
-            banManager.applySharedBan(player, deathCause)
+            banManager.applySharedBan(player, deathCause, cause.damageType, settings.deathCauses.ruleFor(cause))
             player.sendMessage(messages.getPoolEmpty())
             debug("Shared pool empty - banning ${player.name}")
         }

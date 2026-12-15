@@ -122,16 +122,16 @@ Basic player statistics tracking.
 
 ### High Priority
 
-- [ ] PlaceholderAPI integration
+- [x] PlaceholderAPI integration: built-in `%deathban_...%` expansion in `integration/DeathBanExpansion.kt`, registered in `DeathBanPlugin.onEnable` (README, "Optional scoreboards with PlaceholderAPI")
 - [ ] MySQL/SQLite storage option
-- [ ] Ban history command
+- [x] Ban history command: `/deathban history <player> [page]`, `handleHistory` in `command/DeathBanCommand.kt`, records in `data/HistoryRecord.kt` (README, "Ban history")
 - [x] Discord webhook notifications
 
 ### Medium Priority
 
 - [ ] Web panel for ban management
 - [ ] API for other plugins
-- [ ] Custom death causes configuration
+- [x] Custom death causes configuration: `death-causes` in config.yml, parsed in `config/DeathCauses.kt` (README, "Death causes")
 - [x] Grace period for new players
 - [ ] Appeal system
 

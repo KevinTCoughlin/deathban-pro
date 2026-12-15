@@ -49,11 +49,11 @@ class SharedLifeWarningTest {
         assertEquals(0, shared.getGlobalPool().lives)
         verify(exactly = 1) { messages.getWarningFinalLife() }
         verify(exactly = 0) { messages.getWarningNearLimit(any()) }
-        verify(exactly = 0) { banManager.applySharedBan(any(), any()) }
+        verify(exactly = 0) { banManager.applySharedBan(any(), any(), any(), any()) }
 
         // Empty pool: this death is the ban the warning promised.
         die(listener, player)
-        verify(exactly = 1) { banManager.applySharedBan(player, "LAVA") }
+        verify(exactly = 1) { banManager.applySharedBan(player, "LAVA", any(), any()) }
     }
 
     private fun die(

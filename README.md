@@ -21,6 +21,7 @@ Hardcore-style death penalties for Minecraft servers. When players die, they rec
 - **World Configuration** - Enable/disable in specific worlds
 - **New-Player Grace Period** - Optionally, deaths do not count for a while after a player first joins
 - **Discord Notifications** - Optional webhook posts for bans, ban expiry, pardons, and shared-lives changes
+- **Death-Cause Rules** - Optionally, ignore some causes (the void during a parkour event) or lengthen bans for others (PvP)
 - **Full Customization** - All messages, durations, and thresholds are configurable
 
 ## Requirements
@@ -116,6 +117,13 @@ grace-period:
   enabled: false
   duration: 1h
 
+# Rules for deaths by cause (none by default: every death counts)
+death-causes:
+  types:
+    out_of_world: ignore
+  killed-by-player:
+    multiplier: 2
+
 # Post events to a Discord channel
 discord-webhook:
   enabled: false
@@ -132,6 +140,36 @@ discord-webhook:
 With `grace-period.enabled: true`, a player's deaths do not count until `grace-period.duration` has passed since they first joined the server. Such a death is not recorded, costs no shared life, and bans no one; the player is told that it did not count and how long the grace period has left. Players in the grace period are also told on joining, and `/deathban check` shows the time left to the player and to admins checking them.
 
 The window starts at the server's own first-played time (Bukkit's `getFirstPlayed`) and runs in real time, online or not. Players who joined before DeathBan Pro was installed are usually past it already. It is off by default.
+
+## Death causes
+
+`death-causes` in config.yml gives deaths of some causes their own rule. Without it, or with it empty, every death counts the same, as before. A rule is one of:
+
+| Rule | Effect |
+|------|--------|
+| `ignore` | The death is not recorded, costs no shared life, bans no one, and is not an offense. The player is told it did not count. |
+| `count` | The death counts as usual. Use it to exempt a damage type from the `killed-by-player` or `environment` rule. |
+| `multiplier: 2` | The death counts. If it triggers a ban, the ban is that many times as long (above 0, at most 100). |
+| `ban-duration: 30m` | The death counts. If it triggers a ban, the ban lasts this long instead of the `ban-durations` or `empty-pool-ban` length. |
+
+```yaml
+death-causes:
+  types:                 # by Minecraft damage type
+    out_of_world: ignore # the void, e.g. during a parkour event
+    lava:
+      ban-duration: 30m
+  killed-by-player:      # a player got the kill
+    multiplier: 2
+  environment: count     # every other death, mobs included
+```
+
+- **Matching:** `types` uses Minecraft's damage types (`out_of_world`, `lava`, `fall`, `player_attack`, `arrow`, `mob_attack`, `generic_kill` for `/kill`), read from Paper's `DamageSource`. Datapack damage types work with their namespace (`mypack:spikes`). A rule under `types` wins over `killed-by-player` and `environment`, so a player who knocks someone into the void is covered by the void rule. `killed-by-player` uses Minecraft's killer, which is also set for a player who knocked the victim into lava or the void shortly before.
+- **Validation:** an unknown damage type, a rule that is not one of the four, or a bad multiplier or duration is refused at startup and on `/deathban reload`, with every problem in one message, like the other config errors. Old DamageCause names (`VOID`, `ENTITY_ATTACK`) are refused with the damage type to use.
+- **Offenses:** an ignored death is no offense. It does not raise the offense level, does not count toward `rolling-window.max-deaths`, and does not restart the `offense-reset` clean period. A `multiplier` or `ban-duration` changes only the length of the ban that death triggers. The offense level still goes up for it, and the next ban escalates as usual.
+- **Shared lives:** an ignored death costs no life and is not posted to Discord. Other deaths take a life as before; with the pool empty, the rule changes the length of the `empty-pool-ban`.
+- **Grace period:** it comes first. A death in it never counts, whatever its cause, and the player gets the grace message.
+- **Names:** the `death-causes` section of messages.yml has `ignored`, the message a player gets when a death did not count (`""` turns it off), and `names`, plain-text names for damage types (`out_of_world: "the void"`). A named cause is shown by that name in that message, Discord posts and `/deathban history`. Unnamed causes are shown as before. A name for a damage type the server does not know is logged as a warning.
+- **Records:** the recorded cause is still the old name (`VOID`, `FALL`), so history and themes read as before. Ban records also store the damage type, which is how names apply to bans recorded earlier. Bans from older versions have none and show the recorded cause.
 
 ## Discord webhook
 

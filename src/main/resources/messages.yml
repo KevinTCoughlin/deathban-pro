@@ -101,6 +101,19 @@ grace:
   check-self: "&7New-player grace: &e{remaining} &7left. Your deaths do not count yet."
   check-other: "&7{player} is in the new-player grace period: &e{remaining} &7left."
 
+# Death causes (see death-causes in config.yml). {cause} is the cause's name from
+# names below, or else the recorded cause in lower case, such as "fall" or "lava".
+death-causes:
+  # Told to a player whose death did not count because of its cause. "" says nothing.
+  ignored: "&aThat death ({cause}) did not count."
+  # Names for damage types, shown as {cause} here, in Discord posts and in
+  # /deathban history. Keys are Minecraft damage types, such as out_of_world,
+  # player_attack, lava or generic_kill (/kill). Plain text, without colors.
+  names: {}
+  # names:
+  #   out_of_world: "the void"
+  #   player_attack: "another player"
+
 webhook:
   help: '&e/deathban webhook [status|test] &7- Discord webhook status, or post a test message'
   disabled: "&cThe Discord webhook is off. Set discord-webhook in config.yml, then /deathban reload."

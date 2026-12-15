@@ -105,7 +105,7 @@ class DeathBanCommand(
                     "history.entry",
                     "time" to entry.timestamp,
                     "action" to entry.action,
-                    "cause" to (ban?.deathCause ?: "-"),
+                    "cause" to (ban?.let { messages.causeName(it.damageType) ?: it.deathCause } ?: "-"),
                     "duration" to (
                         ban?.let {
                             dev.coughlin.deathban.util.TimeUtil
