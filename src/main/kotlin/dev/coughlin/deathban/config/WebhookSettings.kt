@@ -84,5 +84,27 @@ class WebhookUrl private constructor(
 
         /** Replaces any webhook token in [text] with asterisks. */
         fun redact(text: String): String = TOKEN_IN_TEXT.replace(text) { "${it.groupValues[1]}****" }
+
+        // Runs of token characters long enough to be worth hiding.
+        private val TOKEN_CHARS = Regex("[A-Za-z0-9_-]{6,}")
+
+        /**
+         * [redact], and also hides any part of a webhook token in [source] that [text]
+         * quotes without its `/webhooks/<id>/` prefix, such as a YAML error's snippet of
+         * the url line (`... TokenTail": x`).
+         */
+        fun redactQuoted(
+            text: String,
+            source: String,
+        ): String {
+            val tokens = TOKEN_IN_TEXT.findAll(source).map { it.value.removePrefix(it.groupValues[1]) }.toList()
+            val partial =
+                if (tokens.isEmpty()) {
+                    text
+                } else {
+                    TOKEN_CHARS.replace(text) { run -> if (tokens.any { run.value in it }) "****" else run.value }
+                }
+            return redact(partial)
+        }
     }
 }

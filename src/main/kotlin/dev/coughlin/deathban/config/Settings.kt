@@ -248,7 +248,9 @@ internal fun requireValidYaml(file: File) {
     try {
         YamlConfiguration().load(file)
     } catch (e: InvalidConfigurationException) {
-        val detail = (e.cause ?: e).message?.trim().orEmpty()
+        // The error quotes the bad line, which may be discord-webhook.url's. It is logged
+        // and sent to whoever ran /deathban reload, so the token must not be in it.
+        val detail = WebhookUrl.redactQuoted((e.cause ?: e).message?.trim().orEmpty(), file.readText())
         throw IllegalArgumentException("${file.name} is not valid YAML:\n$detail", e)
     }
 }
