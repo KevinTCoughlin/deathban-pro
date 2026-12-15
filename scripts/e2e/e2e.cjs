@@ -8,8 +8,10 @@
 // timings, the kick, the login denial while banned, the return title and
 // message (once each), a MiniMessage value in messages.yml, a ban title
 // changed in messages.yml, the reply to a reload of a config.yml with
-// several bad values or that is not YAML, the new-player grace period, and
-// death-causes rules: an ignored cause, an unknown one, and a ban length.
+// several bad values or that is not YAML, the new-player grace period,
+// death-causes rules: an ignored cause, an unknown one, and a ban length, and
+// the plugin API through a test plugin (scripts/e2e/run.sh installs it): its
+// events, a query, a pardon, and a cancelled ban.
 
 const fs = require('fs')
 const net = require('net')
@@ -26,6 +28,8 @@ const serverDir = process.env.SERVER_DIR
 const NAME = 'DbProbe'
 // Joins only in the last step, so it is a new player there.
 const NEWCOMER = 'DbNewcomer'
+// The API test plugin cancels every death ban of this player.
+const IMMUNE = 'DbImmune'
 
 const results = []
 let failures = 0
@@ -496,6 +500,59 @@ async function main() {
   check('death causes: the fall ban lasts the rule\'s 20s', fallSubtitle === '<gray>Banned for <yellow>20s', fallSubtitle)
   await newcomer.until(() => newcomer.state.kick, 'the kick after a fall', 12000)
   pass('death causes: the fall death bans and kicks')
+
+  // 10. The plugin API, through the DeathBanApiProbe test plugin. It found the
+  //     API in the services manager at startup, and logged the Ban events so far
+  //     and the first ban's expiry event. Its lines are in the server log.
+  const logFile = path.join(serverDir, 'e2e.log')
+  const probeLog = () =>
+    fs
+      .readFileSync(logFile, 'utf8')
+      .split('\n')
+      .filter((line) => line.includes('[DeathBanApiProbe]'))
+  const logged = (text) => probeLog().some((line) => line.includes(text))
+  check('api: the test plugin found the API, version 1', logged('DeathBan API found: version 1 (built against 1), mode INDIVIDUAL'), JSON.stringify(probeLog()))
+  check('api: a Ban event for the first ban, with its length and offense', logged(`ban ${NAME} for ${banSeconds}s at offense 1`), JSON.stringify(probeLog()))
+  check('api: a Ban event for the fall, with the death-causes length', logged(`ban ${NEWCOMER} for 20s at offense 1`), JSON.stringify(probeLog()))
+  check('api: an expiry event for an ended ban', logged(`expire ${NAME}`), JSON.stringify(probeLog()))
+
+  // A query and a pardon through the API, while the new player is banned.
+  const status = await rcon(`apiprobe status ${NEWCOMER}`)
+  check('api: isBanned and the offense level through the API', status.includes(`${NEWCOMER} banned=true offense=1 history=1`), JSON.stringify(status))
+  const pardoned = await rcon(`apiprobe pardon ${NEWCOMER}`)
+  check('api: a pardon through the API succeeds', pardoned.includes('pardoned=true'), JSON.stringify(pardoned))
+  const afterPardon = await rcon(`apiprobe status ${NEWCOMER}`)
+  check('api: the pardon ended the ban, and is in the history', afterPardon.includes(`${NEWCOMER} banned=false offense=1 history=2`), JSON.stringify(afterPardon))
+  check('api: a Pardon event, with the actor', logged(`pardon ${NEWCOMER} by ApiProbe`), JSON.stringify(probeLog()))
+  const pardonedCheck = (await rcon(`deathban check ${NEWCOMER}`)).replace(/\u00a7./g, '')
+  check('api: /deathban check agrees the player is not banned', !pardonedCheck.includes('currently banned'), JSON.stringify(pardonedCheck))
+  const back = connect(NEWCOMER)
+  await joined(back)
+  pass('api: the pardoned player can join again')
+  back.bot.quit()
+
+  // A ban the test plugin cancels: no title and no kick, and no offense; the
+  // death itself is still counted, as the API documents.
+  fs.writeFileSync(configFile, goodConfig)
+  const plainReload = await rcon('deathban reload')
+  check('api: reload without death-causes rules is accepted', plainReload.includes('Configuration reloaded'), JSON.stringify(plainReload))
+  const immune = connect(IMMUNE)
+  await joined(immune)
+  const immuneAt = Date.now()
+  const immuneKill = await rcon(`kill ${IMMUNE}`)
+  check('api: the server killed the immune player', immuneKill.includes('Killed'), immuneKill)
+  await sleep(5000)
+  check('api: a cancelled ban shows no death-ban title', immune.packets('set_title_text', immuneAt).length === 0, 'title shown')
+  check('api: a cancelled ban does not kick', !immune.state.kick && !immune.state.ended, JSON.stringify(immune.state.kick))
+  check('api: the test plugin cancelled the ban at offense 1', logged(`cancelled the ban of ${IMMUNE} at offense 1`), JSON.stringify(probeLog()))
+  check('api: no Ban event for the cancelled ban', !logged(`ban ${IMMUNE} for`), JSON.stringify(probeLog()))
+  const immuneCheck = (await rcon(`deathban check ${IMMUNE}`)).replace(/\u00a7./g, '')
+  check(
+    'api: a cancelled ban is no offense, and the death still counts',
+    immuneCheck.includes(`${IMMUNE}'s offense level: 0, Deaths: 1/1`),
+    JSON.stringify(immuneCheck),
+  )
+  immune.bot.quit()
 }
 
 main()

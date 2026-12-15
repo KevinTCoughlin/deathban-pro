@@ -6,6 +6,7 @@ import dev.coughlin.deathban.data.PlayerDataManager
 import dev.coughlin.deathban.manager.BanManager
 import dev.coughlin.deathban.manager.OffenseManager
 import dev.coughlin.deathban.manager.SharedLivesManager
+import dev.coughlin.deathban.manager.addLifeFrom
 import dev.coughlin.deathban.util.ColorUtil
 import dev.coughlin.deathban.webhook.DiscordWebhookClient
 import net.kyori.adventure.text.Component
@@ -296,10 +297,9 @@ class DeathBanCommand(
                     sender.sendMessage(messages.get("errors.console-only-player"))
                     return true
                 }
-                if (manager.addLife(sender.uniqueId)) {
-                    val pool = manager.getPoolForPlayer(sender.uniqueId) ?: manager.getGlobalPool()
-                    sender.sendMessage(messages.getLifeAdded(pool.lives, pool.maxLives))
-                    plugin.webhook.lifeAdded(sender.name, pool.id, pool.lives, pool.maxLives)
+                val added = manager.addLifeFrom(sender.uniqueId, sender.name, plugin.webhook)
+                if (added != null) {
+                    sender.sendMessage(messages.getLifeAdded(added.lives, added.maxLives))
                 } else {
                     val pool = manager.getPoolForPlayer(sender.uniqueId) ?: manager.getGlobalPool()
                     sender.sendMessage(messages.getPoolFull(pool.maxLives))
