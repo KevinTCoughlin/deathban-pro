@@ -19,6 +19,8 @@ Hardcore-style death penalties for Minecraft servers. When players die, they rec
 - **Team Pools** - Create team-based life pools for group play
 - **Offense Reset** - Play safely for a period to reset your offense level
 - **World Configuration** - Enable/disable in specific worlds
+- **New-Player Grace Period** - Optionally, deaths do not count for a while after a player first joins
+- **Discord Notifications** - Optional webhook posts for bans, ban expiry, pardons, and shared-lives changes
 - **Full Customization** - All messages, durations, and thresholds are configurable
 
 ## Requirements
@@ -54,6 +56,9 @@ Minecraft 26.4 Snapshot 5 (October 20, 2026, preview only) makes login encryptio
 | `/deathban team leave` | Leave your team pool | `deathban.team.manage` |
 | `/deathban reset <player>` | Reset offense data | `deathban.admin` |
 | `/deathban pardon <player>` | Remove active ban | `deathban.admin` |
+| `/deathban history <player> [page]` | Recent ban events | `deathban.admin` |
+| `/deathban webhook [status]` | Discord webhook URL (masked) and counters | `deathban.admin` |
+| `/deathban webhook test` | Post a test message to the Discord webhook | `deathban.admin` |
 | `/deathban reload` | Reload configuration | `deathban.admin` |
 
 Team names must be 1–32 characters and may contain lowercase letters, numbers, underscores, and hyphens.
@@ -105,7 +110,44 @@ ban-durations:
 offense-reset:
   enabled: true
   clean-period: 168h  # 7 days
+
+# Deaths do not count for this long after a player first joins
+grace-period:
+  enabled: false
+  duration: 1h
+
+# Post events to a Discord channel
+discord-webhook:
+  enabled: false
+  url: ""
+  events:
+    ban: true
+    expiry: true
+    pardon: true
+    shared-lives: true
 ```
+
+## New-player grace period
+
+With `grace-period.enabled: true`, a player's deaths do not count until `grace-period.duration` has passed since they first joined the server. Such a death is not recorded, costs no shared life, and bans no one; the player is told that it did not count and how long the grace period has left. Players in the grace period are also told on joining, and `/deathban check` shows the time left to the player and to admins checking them.
+
+The window starts at the server's own first-played time (Bukkit's `getFirstPlayed`) and runs in real time, online or not. Players who joined before DeathBan Pro was installed are usually past it already. It is off by default.
+
+## Discord webhook
+
+DeathBan Pro can post to a Discord channel when a player is death-banned (with the cause, duration and offense level, or the empty shared pool), when a ban ends, when an admin pardons someone, and when a shared pool loses a life to a death or is refilled or set by a command. Each of those can be turned off under `discord-webhook.events`.
+
+1. In Discord: Channel settings > Integrations > Webhooks > New Webhook > Copy Webhook URL.
+2. In `config.yml`, set `discord-webhook.enabled: true` and paste the URL into `discord-webhook.url`.
+3. Run `/deathban reload`, then `/deathban webhook test`. The reply says whether Discord accepted the message.
+
+The URL must be `https://discord.com/api/webhooks/<id>/<token>` (discordapp.com, ptb.discord.com and canary.discord.com also work, and `?thread_id=<id>` is allowed). Anything else is refused at startup and on reload. The token in that URL lets anyone post to the channel, so DeathBan Pro never logs it: logs, errors and `/deathban webhook status` show only the host and webhook id.
+
+Messages are plain message text, not embeds, so they show in Discord's push notifications and are edited in one place: the `discord` section of `messages.yml`. Those templates are Discord markdown (`**bold**`, `<t:{return_epoch}:R>` for a time in each reader's own time zone), not MiniMessage. Player, team and admin names are escaped, so they cannot add formatting, links or mentions, and every message is sent with mentions turned off, so nothing in it can ping `@everyone`, `@here`, a role or a user. An empty template turns that one message off.
+
+Posting happens on a background thread, so a slow or unreachable Discord never holds up the server. Messages go out at most one every 2 seconds (Discord allows 30 a minute per channel), and DeathBan Pro waits as long as Discord asks when it answers 429 or reports an empty rate-limit bucket. Each request times out after 10 seconds. Up to 100 messages wait in line; past that, new ones are dropped and counted in `/deathban webhook status`. On shutdown, queued messages get 2 seconds to go out.
+
+A ban's end is posted within about 10 seconds while the server is running. Bans that end while the server is off are not posted.
 
 ## Messages
 

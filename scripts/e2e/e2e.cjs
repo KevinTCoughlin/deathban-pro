@@ -23,6 +23,8 @@ const rconPassword = process.env.RCON_PASSWORD || 'deathban-e2e'
 const banSeconds = Number(process.env.E2E_BAN_SECONDS || 12)
 const serverDir = process.env.SERVER_DIR
 const NAME = 'DbProbe'
+// Joins only in the last step, so it is a new player there.
+const NEWCOMER = 'DbNewcomer'
 
 const results = []
 let failures = 0
@@ -146,11 +148,11 @@ function styled(raw) {
   return out
 }
 
-function connect() {
+function connect(username = NAME) {
   const seen = []
   const waiters = []
   const state = { spawned: false, loggedIn: false, ended: false, kick: null }
-  const bot = mineflayer.createBot({ host, port, username: NAME, auth: 'offline', version: '26.3' })
+  const bot = mineflayer.createBot({ host, port, username, auth: 'offline', version: '26.3' })
   const notify = () => {
     for (const waiter of [...waiters]) waiter()
   }
@@ -405,6 +407,41 @@ async function main() {
     duration,
     wantTitle: '<gold+bold>GAME OVER',
   })
+
+  // 8. New-player grace period. A player who first joined within it is told so
+  //    on joining, is not banned or kicked for dying, the death is not counted,
+  //    and /deathban check shows the time left. This uses the server's own
+  //    first-played time for a player who has never joined before.
+  fs.writeFileSync(configFile, `${goodConfig}\ngrace-period:\n  enabled: true\n  duration: 1h\n`)
+  const graceReload = await rcon('deathban reload')
+  check('reload with a grace period: it is accepted', graceReload.includes('Configuration reloaded'), JSON.stringify(graceReload))
+  const newcomer = connect(NEWCOMER)
+  await joined(newcomer)
+  const chatSince = (since, text) =>
+    newcomer
+      .packets('system_chat', since)
+      .map((p) => styled(p.data.content))
+      .filter((line) => line.includes(text))
+  await newcomer.until(() => chatSince(0, 'new-player grace period').length > 0, 'the grace notice on joining')
+  pass('grace: a new player is told about the grace period on joining')
+  const killedAt = Date.now()
+  const killed = await rcon(`kill ${NEWCOMER}`)
+  check('grace: the server killed the new player', killed.includes('Killed'), killed)
+  await newcomer.until(() => chatSince(killedAt, 'this death did not count').length > 0, 'the grace death message')
+  pass('grace: the death message says it did not count')
+  // A ban would show its title now and kick 3 s later.
+  await sleep(5000)
+  check('grace: no death-ban title', newcomer.packets('set_title_text', killedAt).length === 0, 'title shown')
+  check('grace: no kick', !newcomer.state.kick && !newcomer.state.ended, JSON.stringify(newcomer.state.kick))
+  // RCON replies carry legacy § color codes.
+  const checked = (await rcon(`deathban check ${NEWCOMER}`)).replace(/\u00a7./g, '')
+  check('grace: the death was not counted', checked.includes('Deaths: 0/1'), JSON.stringify(checked))
+  check(
+    'grace: /deathban check shows the time left',
+    checked.includes(`${NEWCOMER} is in the new-player grace period: 59m`),
+    JSON.stringify(checked),
+  )
+  newcomer.bot.quit()
 }
 
 main()

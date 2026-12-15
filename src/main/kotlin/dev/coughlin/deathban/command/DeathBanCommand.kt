@@ -7,6 +7,7 @@ import dev.coughlin.deathban.manager.BanManager
 import dev.coughlin.deathban.manager.OffenseManager
 import dev.coughlin.deathban.manager.SharedLivesManager
 import dev.coughlin.deathban.util.ColorUtil
+import dev.coughlin.deathban.webhook.DiscordWebhookClient
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.command.Command
@@ -41,9 +42,10 @@ class DeathBanCommand(
             "team" -> return handleTeam(sender, args)
             "theme" -> return handleTheme(sender, args)
             "reload" -> return handleReload(sender)
+            "webhook" -> return handleWebhook(sender, args)
             else -> {
                 sender.sendMessage(
-                    messages.getInvalidUsage("/deathban <help|check|history|reset|pardon|lives|team|theme|reload>"),
+                    messages.getInvalidUsage("/deathban <help|check|history|reset|pardon|lives|team|theme|webhook|reload>"),
                 )
                 return true
             }
@@ -56,7 +58,10 @@ class DeathBanCommand(
             return true
         }
         sender.sendMessage(messages.getHelp())
-        if (sender.hasPermission("deathban.admin")) sender.sendMessage(messages.get("history.help"))
+        if (sender.hasPermission("deathban.admin")) {
+            sender.sendMessage(messages.get("history.help"))
+            sender.sendMessage(messages.get("webhook.help"))
+        }
         return true
     }
 
@@ -145,6 +150,7 @@ class DeathBanCommand(
                     ),
                 )
             }
+            plugin.settings.graceRemaining(sender.firstPlayed)?.let { sender.sendMessage(messages.getGraceCheckSelf(it)) }
             return true
         }
 
@@ -164,9 +170,11 @@ class DeathBanCommand(
             return true
         }
 
+        val grace = plugin.settings.graceRemaining(target.firstPlayed)
         val data = dataManager.get(target.uniqueId)
         if (data == null) {
             sender.sendMessage(messages.getCheckOther(targetName, 0, 0, plugin.settings.maxDeathsInWindow))
+            grace?.let { sender.sendMessage(messages.getGraceCheckOther(targetName, it)) }
             return true
         }
 
@@ -184,6 +192,7 @@ class DeathBanCommand(
                 ),
             )
         }
+        grace?.let { sender.sendMessage(messages.getGraceCheckOther(targetName, it)) }
         return true
     }
 
@@ -241,7 +250,7 @@ class DeathBanCommand(
             return true
         }
 
-        if (banManager.pardon(target.uniqueId, sender.name)) {
+        if (banManager.pardon(target.uniqueId, sender.name, target.name ?: targetName)) {
             sender.sendMessage(messages.getPardonSuccess(targetName))
             plugin.logger.info("${sender.name} pardoned $targetName")
         } else {
@@ -290,6 +299,7 @@ class DeathBanCommand(
                 if (manager.addLife(sender.uniqueId)) {
                     val pool = manager.getPoolForPlayer(sender.uniqueId) ?: manager.getGlobalPool()
                     sender.sendMessage(messages.getLifeAdded(pool.lives, pool.maxLives))
+                    plugin.webhook.lifeAdded(sender.name, pool.id, pool.lives, pool.maxLives)
                 } else {
                     val pool = manager.getPoolForPlayer(sender.uniqueId) ?: manager.getGlobalPool()
                     sender.sendMessage(messages.getPoolFull(pool.maxLives))
@@ -310,8 +320,10 @@ class DeathBanCommand(
                     return true
                 }
                 val pool = manager.getGlobalPool()
+                val before = pool.lives
                 manager.setLives(pool.id, amount)
                 sender.sendMessage(messages.getPoolStatus(pool.id, pool.lives, pool.maxLives))
+                if (pool.lives != before) plugin.webhook.livesSet(sender.name, pool.id, pool.lives, pool.maxLives)
             }
             else -> {
                 sender.sendMessage(messages.getInvalidUsage("/deathban lives [add|set <amount>]"))
@@ -481,6 +493,54 @@ class DeathBanCommand(
             else -> {
                 sender.sendMessage(messages.getInvalidUsage("/deathban theme [list|set <id>|preview <id>]"))
             }
+        }
+        return true
+    }
+
+    private fun handleWebhook(
+        sender: CommandSender,
+        args: Array<String>,
+    ): Boolean {
+        if (!sender.hasPermission("deathban.admin")) {
+            sender.sendMessage(messages.getNoPermission())
+            return true
+        }
+        val webhook = plugin.webhook
+        val status = webhook.status()
+        val url = status.url
+        if (url == null) {
+            sender.sendMessage(messages.prefixed("webhook.disabled"))
+            return true
+        }
+        when (args.getOrNull(1)?.lowercase()) {
+            null, "status" ->
+                sender.sendMessage(
+                    messages.prefixed(
+                        "webhook.status",
+                        "url" to url,
+                        "queued" to status.queued,
+                        "sent" to status.sent,
+                        "dropped" to status.dropped,
+                        "failed" to status.failed,
+                    ),
+                )
+            "test" -> {
+                webhook.test(sender.name) { outcome ->
+                    sender.sendMessage(
+                        when (outcome) {
+                            is DiscordWebhookClient.Outcome.Sent -> messages.prefixed("webhook.test-sent", "status" to outcome.status)
+                            is DiscordWebhookClient.Outcome.Failed -> messages.prefixed("webhook.test-failed", "reason" to outcome.reason)
+                            DiscordWebhookClient.Outcome.Dropped ->
+                                messages.prefixed(
+                                    "webhook.test-failed",
+                                    "reason" to "the queue is full",
+                                )
+                        },
+                    )
+                }
+                sender.sendMessage(messages.prefixed("webhook.test-queued", "url" to url))
+            }
+            else -> sender.sendMessage(messages.getInvalidUsage("/deathban webhook [status|test]"))
         }
         return true
     }

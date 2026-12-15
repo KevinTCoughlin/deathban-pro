@@ -125,14 +125,14 @@ Basic player statistics tracking.
 - [ ] PlaceholderAPI integration
 - [ ] MySQL/SQLite storage option
 - [ ] Ban history command
-- [ ] Discord webhook notifications
+- [x] Discord webhook notifications
 
 ### Medium Priority
 
 - [ ] Web panel for ban management
 - [ ] API for other plugins
 - [ ] Custom death causes configuration
-- [ ] Grace period for new players
+- [x] Grace period for new players
 - [ ] Appeal system
 
 ### Low Priority

@@ -6,6 +6,7 @@ import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.configuration.file.YamlConfiguration
 import java.io.File
 import java.time.Duration
+import java.time.Instant
 
 enum class BanMode {
     INDIVIDUAL,
@@ -66,6 +67,16 @@ class Settings(
     val themeSoundsEnabled: Boolean = config.getBoolean("theme-sounds", true)
     val themeParticlesEnabled: Boolean = config.getBoolean("theme-particles", true)
 
+    /** How long after first joining the server a player's deaths do not count, or null when off. */
+    val gracePeriod: Duration? =
+        if (config.getBoolean("grace-period.enabled", false)) {
+            duration("grace-period.duration", config.getString("grace-period.duration") ?: "1h")
+        } else {
+            null
+        }
+
+    val webhook: WebhookSettings = loadWebhook(config)
+
     init {
         if (errors.isNotEmpty()) {
             throw IllegalArgumentException(errors.joinToString(prefix = "Invalid configuration:\n", separator = "\n"))
@@ -97,6 +108,31 @@ class Settings(
             }
         }
         return durations.ifEmpty { defaultBanDurations() }
+    }
+
+    private fun loadWebhook(config: FileConfiguration): WebhookSettings {
+        if (!config.getBoolean("discord-webhook.enabled", false)) return WebhookSettings.DISABLED
+        val raw = config.getString("discord-webhook.url").orEmpty()
+        if (raw.isBlank()) {
+            reject("discord-webhook.url is required when discord-webhook.enabled is true")
+            return WebhookSettings.DISABLED
+        }
+        val url =
+            try {
+                WebhookUrl.parse(raw)
+            } catch (e: IllegalArgumentException) {
+                // The message names the rule, never the URL: config errors are logged.
+                reject(e.message ?: "discord-webhook.url is invalid")
+                return WebhookSettings.DISABLED
+            }
+        val events =
+            WebhookEvents(
+                ban = config.getBoolean("discord-webhook.events.ban", true),
+                expiry = config.getBoolean("discord-webhook.events.expiry", true),
+                pardon = config.getBoolean("discord-webhook.events.pardon", true),
+                sharedLives = config.getBoolean("discord-webhook.events.shared-lives", true),
+            )
+        return WebhookSettings(url, events)
     }
 
     private fun defaultBanDurations() =
@@ -135,6 +171,21 @@ class Settings(
         banDurations[offenseLevel]
             ?: banDurations[banDurations.keys.maxOrNull() ?: 1]
             ?: Duration.ofHours(1)
+
+    /**
+     * Time left in the new-player grace period for a player who first joined at
+     * [firstPlayedMillis] (Bukkit's `getFirstPlayed`), or null when grace is off, has
+     * ended, or the first join is unknown (0).
+     */
+    fun graceRemaining(
+        firstPlayedMillis: Long,
+        now: Instant = Instant.now(),
+    ): Duration? {
+        val grace = gracePeriod ?: return null
+        if (firstPlayedMillis <= 0) return null
+        val remaining = Duration.between(now, Instant.ofEpochMilli(firstPlayedMillis).plus(grace))
+        return remaining.takeIf { !it.isNegative && !it.isZero }
+    }
 
     fun isWorldEnabled(worldName: String): Boolean {
         if (disabledWorlds.contains(worldName)) return false

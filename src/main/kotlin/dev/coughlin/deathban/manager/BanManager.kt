@@ -98,6 +98,7 @@ class BanManager(
         )
 
         plugin.logger.info("Banned ${player.name} for ${TimeUtil.formatDuration(duration)} (offense level ${data.offenseLevel})")
+        plugin.webhook.banned(player.uniqueId, player.name, ban)
     }
 
     fun applySharedBan(
@@ -174,6 +175,7 @@ class BanManager(
         )
 
         plugin.logger.info("Banned ${player.name} for ${TimeUtil.formatDuration(duration)} (shared pool empty)")
+        plugin.webhook.banned(player.uniqueId, player.name, ban)
     }
 
     private fun scheduleKick(
@@ -197,6 +199,7 @@ class BanManager(
     fun pardon(
         uuid: UUID,
         actor: String? = null,
+        playerName: String? = null,
     ): Boolean {
         val data = dataManager.get(uuid) ?: return false
         if (!data.isBanned()) return false
@@ -214,6 +217,7 @@ class BanManager(
         }
 
         dataManager.save(committed)
+        plugin.webhook.pardoned(uuid, playerName ?: uuid.toString(), actor ?: "an admin")
         return true
     }
 
