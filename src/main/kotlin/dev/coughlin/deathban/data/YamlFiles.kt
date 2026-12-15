@@ -6,6 +6,7 @@ import org.yaml.snakeyaml.error.YAMLException
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.util.Date
 import java.util.logging.Logger
 
 /** Reads the plugin's own YAML files without mistaking an unreadable one for an empty one. */
@@ -43,4 +44,17 @@ object YamlFiles {
         )
         return null
     }
+
+    /**
+     * A timestamp as the plugin saves it (a quoted ISO-8601 string), or as YAML reads one
+     * written by hand without quotes: SnakeYAML makes `end-time: 2026-12-20T00:00:00Z` a
+     * Date, whose getString is in the server's time zone and did not parse, so the ban was
+     * dropped. Null for anything else.
+     */
+    fun instant(value: Any?): Instant? =
+        when (value) {
+            is Date -> value.toInstant()
+            is String -> runCatching { Instant.parse(value.trim()) }.getOrNull()
+            else -> null
+        }
 }

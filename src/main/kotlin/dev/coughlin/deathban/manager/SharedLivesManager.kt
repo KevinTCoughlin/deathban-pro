@@ -304,11 +304,7 @@ class SharedLivesManager(
                 }
             }
 
-            config.getString("$id.last-modified")?.let {
-                runCatching { Instant.parse(it) }.getOrNull()?.let { instant ->
-                    pool.lastModified = instant
-                }
-            }
+            YamlFiles.instant(config.get("$id.last-modified"))?.let { pool.lastModified = it }
 
             val contribs = config.getMapList("$id.contributions")
             contribs.forEach { contrib ->

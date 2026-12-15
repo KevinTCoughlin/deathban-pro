@@ -3,7 +3,6 @@ package dev.coughlin.deathban.data
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.plugin.Plugin
 import java.io.File
-import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -206,21 +205,12 @@ class PlayerDataManager(
         val data = PlayerData(uuid)
 
         data.offenseLevel = config.getInt("offense-level", 0)
-        data.lastDeathTime =
-            config.getString("last-death-time")?.let {
-                runCatching { Instant.parse(it) }.getOrNull()
-            }
+        data.lastDeathTime = YamlFiles.instant(config.get("last-death-time"))
         data.pendingPardon = config.getBoolean("pending-pardon", false)
 
         if (config.contains("current-ban")) {
-            val startTime =
-                config.getString("current-ban.start-time")?.let {
-                    runCatching { Instant.parse(it) }.getOrNull()
-                }
-            val endTime =
-                config.getString("current-ban.end-time")?.let {
-                    runCatching { Instant.parse(it) }.getOrNull()
-                }
+            val startTime = YamlFiles.instant(config.get("current-ban.start-time"))
+            val endTime = YamlFiles.instant(config.get("current-ban.end-time"))
 
             if (startTime != null && endTime != null) {
                 data.currentBan =
@@ -243,7 +233,7 @@ class PlayerDataManager(
                 val locationMap = deathMap["location"] as? Map<*, *> ?: return@forEach
                 data.deaths.add(
                     DeathRecord(
-                        timestamp = Instant.parse(deathMap["timestamp"] as String),
+                        timestamp = requireNotNull(YamlFiles.instant(deathMap["timestamp"])) { "invalid timestamp" },
                         world = deathMap["world"] as String,
                         cause = deathMap["cause"] as String,
                         killer = (deathMap["killer"] as? String)?.let { UUID.fromString(it) },
@@ -265,8 +255,8 @@ class PlayerDataManager(
                 val ban =
                     if (entry["start"] != null) {
                         BanRecord(
-                            Instant.parse(entry["start"] as String),
-                            Instant.parse(entry["end"] as String),
+                            requireNotNull(YamlFiles.instant(entry["start"])) { "invalid start" },
+                            requireNotNull(YamlFiles.instant(entry["end"])) { "invalid end" },
                             (entry["offense"] as Number).toInt(),
                             entry["cause"] as String,
                             entry["pool"] as? String,
@@ -277,7 +267,7 @@ class PlayerDataManager(
                     }
                 data.history.add(
                     HistoryRecord(
-                        Instant.parse(entry["timestamp"] as String),
+                        requireNotNull(YamlFiles.instant(entry["timestamp"])) { "invalid timestamp" },
                         entry["action"] as String,
                         ban,
                         entry["actor"] as? String,

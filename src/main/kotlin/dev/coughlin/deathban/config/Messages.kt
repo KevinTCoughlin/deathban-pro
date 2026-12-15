@@ -6,16 +6,26 @@ import dev.coughlin.deathban.util.TimeUtil
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.TextReplacementConfig
 import org.bukkit.configuration.file.YamlConfiguration
+import org.yaml.snakeyaml.error.YAMLException
 import java.io.File
 import java.time.Duration
+import java.util.logging.Logger
 
 class Messages(
     private val file: File,
+    private val logger: Logger = Logger.getLogger(Messages::class.java.name),
 ) {
     private var config: YamlConfiguration = load()
 
     private fun load(): YamlConfiguration =
-        YamlConfiguration.loadConfiguration(file).also { loaded ->
+        try {
+            YamlConfiguration.loadConfiguration(file)
+        } catch (e: YAMLException) {
+            // loadConfiguration logs a syntax error and reads the file as empty, but a tag
+            // such as `ignored: !Not counted` got through and broke startup and reload.
+            logger.severe("Cannot load ${file.name}, so the default messages are used: ${e.message?.lineSequence()?.firstOrNull()}")
+            YamlConfiguration()
+        }.also { loaded ->
             Messages::class.java.getResourceAsStream("/messages.yml")?.reader()?.use { reader ->
                 loaded.setDefaults(YamlConfiguration.loadConfiguration(reader))
             }

@@ -313,6 +313,8 @@ enabled: true             # Boolean
 duration: 24h             # String (duration parser)
 ```
 
+Startup and `/deathban reload` refuse a value of the wrong type and name the key, such as `rolling-window.max-deaths must be a whole number`. Earlier versions used the default instead and said nothing.
+
 **Solution 4: Reload command permission**
 
 ```bash
