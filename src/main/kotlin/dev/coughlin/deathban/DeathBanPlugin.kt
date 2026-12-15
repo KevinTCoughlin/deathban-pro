@@ -16,6 +16,7 @@ import dev.coughlin.deathban.manager.SharedLivesManager
 import dev.coughlin.deathban.theme.ThemeManager
 import dev.coughlin.deathban.util.ColorUtil
 import dev.coughlin.deathban.util.UpdateChecker
+import dev.coughlin.deathban.webhook.WebhookNotifier
 import net.kyori.adventure.text.Component
 import org.bstats.bukkit.Metrics
 import org.bstats.charts.SimplePie
@@ -45,6 +46,9 @@ class DeathBanPlugin : JavaPlugin() {
         private set
 
     lateinit var themeManager: ThemeManager
+        private set
+
+    lateinit var webhook: WebhookNotifier
         private set
 
     private lateinit var joinListener: JoinListener
@@ -79,6 +83,11 @@ class DeathBanPlugin : JavaPlugin() {
 
         // Initialize data manager
         dataManager = PlayerDataManager(dataFolder, logger, this)
+
+        // Discord notifications run on their own thread; this only starts it when configured.
+        webhook = WebhookNotifier(this, logger, messages, dataManager)
+        webhook.configure(settings.webhook)
+        server.scheduler.runTaskTimer(this, Runnable { webhook.checkExpiries() }, EXPIRY_CHECK_TICKS, EXPIRY_CHECK_TICKS)
 
         // Initialize managers
         offenseManager = OffenseManager(settings)
@@ -153,6 +162,10 @@ class DeathBanPlugin : JavaPlugin() {
             dataManager.clearCache()
         }
         sharedLivesManager?.saveAll()
+        // Gives queued Discord messages up to two seconds, then stops the thread.
+        if (this::webhook.isInitialized) {
+            webhook.shutdown()
+        }
         if (this::themeManager.isInitialized) {
             themeManager.close()
         }
@@ -169,6 +182,7 @@ class DeathBanPlugin : JavaPlugin() {
         messages.reload()
         themeManager.reload()
         themeManager.setActiveTheme(settings.themeId)
+        webhook.configure(settings.webhook)
         dataManager.saveAll()
         dataManager.clearCache()
 
@@ -211,8 +225,9 @@ class DeathBanPlugin : JavaPlugin() {
                 offenseManager,
                 banManager,
                 sharedLivesManager,
+                webhook,
             )
-        joinListener = JoinListener(this, messages, dataManager)
+        joinListener = JoinListener(this, messages, dataManager, settings = settings)
 
         server.pluginManager.registerEvents(deathListener, this)
         server.pluginManager.registerEvents(joinListener, this)
@@ -327,5 +342,8 @@ class DeathBanPlugin : JavaPlugin() {
          * Set after publishing to SpigotMC. Set to 0 to disable update checks.
          */
         const val SPIGOT_RESOURCE_ID = 0
+
+        /** How often ended bans are checked for the Discord expiry message: 10 seconds. */
+        private const val EXPIRY_CHECK_TICKS = 200L
     }
 }

@@ -50,6 +50,7 @@ class DeathBanTabCompleter(
                 add("reset")
                 add("pardon")
                 add("reload")
+                add("webhook")
             }
         }
 
@@ -99,6 +100,9 @@ class DeathBanTabCompleter(
                 } else {
                     emptyList()
                 }
+
+            "webhook" ->
+                if (sender.hasPermission("deathban.admin")) listOf("status", "test") else emptyList()
 
             "theme" ->
                 buildList {

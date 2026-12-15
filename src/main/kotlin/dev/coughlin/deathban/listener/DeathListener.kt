@@ -9,6 +9,7 @@ import dev.coughlin.deathban.data.PlayerDataManager
 import dev.coughlin.deathban.manager.BanManager
 import dev.coughlin.deathban.manager.OffenseManager
 import dev.coughlin.deathban.manager.SharedLivesManager
+import dev.coughlin.deathban.webhook.WebhookNotifier
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -29,6 +30,7 @@ class DeathListener(
     private val offenseManager: OffenseManager,
     private val banManager: BanManager,
     private val sharedLivesManager: SharedLivesManager?,
+    private val webhook: WebhookNotifier? = null,
 ) : Listener {
     private val processingDeaths = ConcurrentHashMap.newKeySet<UUID>()
 
@@ -45,6 +47,13 @@ class DeathListener(
         // Check world
         if (!settings.isWorldEnabled(player.world.name)) {
             debug("World ${player.world.name} is disabled, skipping")
+            return
+        }
+
+        // New-player grace period: the death is not recorded and costs no shared life.
+        settings.graceRemaining(player.firstPlayed)?.let { remaining ->
+            debug("${player.name} is in the grace period (${remaining.seconds}s left), skipping")
+            player.sendMessage(messages.getGraceDeath(remaining))
             return
         }
 
@@ -160,6 +169,7 @@ class DeathListener(
         if (manager.consumeLife(player.uniqueId)) {
             val pool = manager.getPoolForPlayer(player.uniqueId) ?: manager.getGlobalPool()
             player.sendMessage(messages.getLifeConsumed(pool.lives, pool.maxLives))
+            webhook?.lifeLost(player.name, deathCause, pool.id, pool.lives, pool.maxLives)
 
             // Warn if pool is getting low. The pool counts lives still to spend, and a
             // death bans only once it is empty, so an empty pool is the final life.

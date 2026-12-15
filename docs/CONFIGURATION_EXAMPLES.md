@@ -592,64 +592,27 @@ ln -s config-hardcore.yml plugins/DeathBanPro/config-hardcore.yml
 
 **Use Case:** Notify Discord when bans occur
 
-### Setup
+DeathBan Pro posts to a Discord webhook itself. See [Discord webhook](../README.md#discord-webhook) in the README for the details.
 
-1. **Discord Bot Token**
-   - Create bot in Discord Developer Portal
-   - Get webhook URL (easiest) or bot token
+```yaml
+discord-webhook:
+  enabled: true
+  # Channel settings > Integrations > Webhooks > New Webhook > Copy Webhook URL
+  url: "https://discord.com/api/webhooks/<id>/<token>"
+  events:
+    ban: true
+    expiry: true
+    pardon: true
+    shared-lives: false   # quieter for a busy shared pool
+```
 
-2. **Custom Plugin Integration**
+Then `/deathban reload` and `/deathban webhook test`. The wording is the `discord` section of `messages.yml`:
 
-   ```kotlin
-   // Create a DeathBan listener that sends to Discord
-   
-   @EventHandler
-   fun onPlayerDeath(event: PlayerDeathEvent) {
-       val deathban = Bukkit.getPluginManager().getPlugin("DeathBanPro") as? DeathBanPlugin
-       if (deathban != null) {
-           val data = deathban.dataManager.getOrCreate(event.entity.uniqueId)
-           if (deathban.offenseManager.shouldTriggerBan(data)) {
-               // Send to Discord webhook
-               sendDiscordNotification(event.entity, data)
-           }
-       }
-   }
-   
-   fun sendDiscordNotification(player: Player, data: PlayerData) {
-       val webhook = "https://discord.com/api/webhooks/..."
-       val duration = settings.getBanDuration(data.offenseLevel + 1)
-       
-       val json = """
-       {
-           "content": "",
-           "embeds": [{
-               "title": "🚫 Player Banned",
-               "description": "${player.name} was banned",
-               "fields": [
-                   {"name": "Duration", "value": "$duration"},
-                   {"name": "Offense Level", "value": "${data.offenseLevel}"},
-                   {"name": "Deaths", "value": "${data.deaths.size}"}
-               ],
-               "color": 16711680
-           }]
-       }
-       """
-       
-       // POST to webhook
-       // (use HTTP library like OkHttp or HttpClient)
-   }
-   ```
-
-3. **Example Discord Embed**
-
-   ```
-   🚫 Player Banned
-   
-   Duration: 1 hour
-   Offense Level: 1
-   Deaths in window: 3
-   Cause: FALL
-   ```
+```yaml
+discord:
+  ban: "**{player}** was death-banned for {duration} (offense {offense_level}, {cause}). Back <t:{return_epoch}:R>."
+  pardon: ""   # an empty message is not posted
+```
 
 ### Alternative: Custom Logger
 

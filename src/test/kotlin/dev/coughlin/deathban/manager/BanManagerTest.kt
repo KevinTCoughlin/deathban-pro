@@ -8,6 +8,7 @@ import dev.coughlin.deathban.data.LocationData
 import dev.coughlin.deathban.data.PlayerDataManager
 import dev.coughlin.deathban.theme.BanContext
 import dev.coughlin.deathban.theme.DefaultTheme
+import dev.coughlin.deathban.webhook.WebhookNotifier
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -103,6 +104,27 @@ class BanManagerTest {
         kotlin.test.assertEquals("Moderator", reloaded.history[1].actor)
         kotlin.test.assertEquals("Owner", reloaded.history[2].actor)
         assertNull(reloaded.currentBan)
+    }
+
+    @Test
+    fun `ban and pardon are handed to the Discord webhook`() {
+        every { Bukkit.getPlayer(player.uniqueId) } returns player
+        every { player.name } returns "Steve"
+        val webhook = mockk<WebhookNotifier>(relaxed = true)
+        every { plugin.webhook } returns webhook
+        val id = player.uniqueId
+        val data = dataManager.getOrCreate(id)
+        data.offenseLevel = 1
+        manager.applyBan(player, data, "FALL")
+        val ban = dataManager.get(id)!!.currentBan!!
+        verify(exactly = 1) { webhook.banned(id, "Steve", ban) }
+
+        manager.pardon(id, "Moderator", "Steve")
+        verify(exactly = 1) { webhook.pardoned(id, "Steve", "Moderator") }
+
+        // Not banned: nothing to pardon, nothing posted.
+        manager.pardon(id, "Moderator", "Steve")
+        verify(exactly = 1) { webhook.pardoned(any(), any(), any()) }
     }
 
     @Test

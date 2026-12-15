@@ -67,6 +67,12 @@ class Messages(
         returnTime: String,
     ): Component? = edited("shared-lives.kick-message")?.let { getSharedLivesKickMessage(duration, returnTime) }
 
+    /**
+     * The Discord template at `discord.[key]`, unparsed. It is Discord markdown, not
+     * MiniMessage; the webhook escapes the values it inserts into it.
+     */
+    fun discordTemplate(key: String): String = config.getString("discord.$key").orEmpty()
+
     fun getBanTitle(): Component = get("ban.title")
 
     fun getBanSubtitle(duration: Duration): Component = get("ban.subtitle", "duration" to TimeUtil.formatDuration(duration))
@@ -92,6 +98,17 @@ class Messages(
     fun getWarningNearLimit(remaining: Int): Component = prefixed("warnings.near-limit", "remaining" to remaining)
 
     fun getHelp(): Component = get("commands.help")
+
+    fun getGraceDeath(remaining: Duration): Component = prefixed("grace.death", "remaining" to TimeUtil.formatDuration(remaining))
+
+    fun getGraceJoin(remaining: Duration): Component = prefixed("grace.join", "remaining" to TimeUtil.formatDuration(remaining))
+
+    fun getGraceCheckSelf(remaining: Duration): Component = prefixed("grace.check-self", "remaining" to TimeUtil.formatDuration(remaining))
+
+    fun getGraceCheckOther(
+        player: String,
+        remaining: Duration,
+    ): Component = prefixed("grace.check-other", "player" to player, "remaining" to TimeUtil.formatDuration(remaining))
 
     fun getCheckSelf(
         offenseLevel: Int,

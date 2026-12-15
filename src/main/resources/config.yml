@@ -72,6 +72,51 @@ disabled-worlds:
 bypass-permission: deathban.bypass
 
 # =============================================================================
+# NEW-PLAYER GRACE PERIOD
+# =============================================================================
+# For this long after a player first joins the server, their deaths do not count:
+# no death is recorded, no shared life is spent, and no ban is applied. The player
+# is told so when they die and when they join. /deathban check shows the time left.
+# "First joins" is the server's own first-played time, so players who joined before
+# DeathBan Pro was installed are usually past it already. The clock runs in real
+# time, online or not.
+grace-period:
+  enabled: false
+  # Duration format: 30m, 1h, 2d, etc.
+  duration: 1h
+
+# =============================================================================
+# DISCORD WEBHOOK
+# =============================================================================
+# Posts bans, ban expiry, pardons and shared-lives changes to a Discord channel.
+# Off by default. In Discord: Channel settings > Integrations > Webhooks > New Webhook
+# > Copy Webhook URL, then paste it below and run /deathban reload.
+# Test it with /deathban webhook test.
+#
+# The URL must be https://discord.com/api/webhooks/<id>/<token> (discordapp.com,
+# ptb.discord.com and canary.discord.com also work; ?thread_id=<id> is allowed).
+# Anything else is refused. Treat the URL as a password: anyone with it can post to
+# the channel. DeathBan Pro never logs it, only the host and webhook id.
+#
+# Messages are posted in a background thread, at most one every 2 seconds, and wait
+# out Discord's rate limits. If more than 100 are waiting, new ones are dropped and
+# counted (see /deathban webhook status). They never ping @everyone, roles or users.
+# The text is the "discord" section of messages.yml.
+discord-webhook:
+  enabled: false
+  url: ""
+  # Turn single events on or off.
+  events:
+    # A player is death-banned (individual or empty shared pool)
+    ban: true
+    # A ban ends on its own (checked every 10 seconds while the server runs)
+    expiry: true
+    # An admin runs /deathban pardon
+    pardon: true
+    # A shared pool loses a life to a death, or gains or is set by a command
+    shared-lives: true
+
+# =============================================================================
 # THEME CONFIGURATION
 # =============================================================================
 # Active theme ID

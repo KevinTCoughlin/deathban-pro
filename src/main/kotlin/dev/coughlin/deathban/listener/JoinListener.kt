@@ -1,6 +1,7 @@
 package dev.coughlin.deathban.listener
 
 import dev.coughlin.deathban.config.Messages
+import dev.coughlin.deathban.config.Settings
 import dev.coughlin.deathban.data.PlayerDataManager
 import dev.coughlin.deathban.util.ColorUtil
 import io.papermc.paper.connection.PlayerConfigurationConnection
@@ -23,6 +24,7 @@ class JoinListener(
     private val messages: Messages,
     private val dataManager: PlayerDataManager,
     var updateNotification: Component? = null,
+    private val settings: Settings? = null,
 ) : Listener {
     private val expiredBanReturns = ConcurrentHashMap.newKeySet<UUID>()
 
@@ -85,6 +87,15 @@ class JoinListener(
 
             later(playerId, 40L) { online ->
                 online.sendMessage(messages.getPardonNotification())
+            }
+        }
+
+        // Tell a new player that deaths do not count yet, and for how long.
+        settings?.let { current ->
+            if (!player.hasPermission(current.bypassPermission)) {
+                current.graceRemaining(player.firstPlayed)?.let { remaining ->
+                    later(playerId, 40L) { online -> online.sendMessage(messages.getGraceJoin(remaining)) }
+                }
             }
         }
 

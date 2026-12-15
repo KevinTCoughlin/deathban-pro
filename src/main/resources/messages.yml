@@ -95,6 +95,36 @@ errors:
   invalid-team-name: "&cTeam names must be 1-32 characters using only letters, numbers, underscores, or hyphens."
   console-only-player: "&cThis command can only be used by players."
 
+grace:
+  death: "&aNew-player grace period: this death did not count. &7Grace ends in &e{remaining}&7."
+  join: "&aYou are in the new-player grace period. &7Deaths do not count for &e{remaining}&7."
+  check-self: "&7New-player grace: &e{remaining} &7left. Your deaths do not count yet."
+  check-other: "&7{player} is in the new-player grace period: &e{remaining} &7left."
+
+webhook:
+  help: '&e/deathban webhook [status|test] &7- Discord webhook status, or post a test message'
+  disabled: "&cThe Discord webhook is off. Set discord-webhook in config.yml, then /deathban reload."
+  status: "&7Discord webhook &e{url}&7: queued &e{queued}&7, sent &e{sent}&7, dropped &e{dropped}&7, failed &e{failed}"
+  test-queued: "&7Test message queued for &e{url}&7."
+  test-sent: "&aDiscord accepted the test message (HTTP {status})."
+  test-failed: "&cThe test message was not delivered: {reason}"
+
+# Discord webhook messages (see discord-webhook in config.yml).
+# These are Discord markdown, not MiniMessage: **bold**, *italics*, <t:...:R> times.
+# Values such as {player} are escaped, so a name cannot add formatting or links.
+# No message pings anyone. Leave a message empty ("") to stop posting it.
+# {return_epoch} is a Unix time: <t:{return_epoch}:R> shows "in 2 hours" in each
+# reader's own time zone.
+discord:
+  ban: "**{player}** was death-banned for {duration} (offense {offense_level}, {cause}). Back <t:{return_epoch}:R>."
+  shared-ban: "**{player}** died with the {pool} pool empty ({cause}) and is banned for {duration}. Back <t:{return_epoch}:R>."
+  expiry: "**{player}**'s death ban has ended."
+  pardon: "**{player}** was pardoned by {actor}."
+  lives-lost: "{player} died ({cause}). The {pool} pool has {lives}/{max} lives left."
+  lives-added: "{player} added a life to the {pool} pool: {lives}/{max}."
+  lives-set: "{actor} set the {pool} pool to {lives}/{max} lives."
+  test: "DeathBan Pro webhook test from {actor}."
+
 history:
   help: '&e/deathban history <player> [page] &7— View recent ban events'
   header: '&eHistory for {player} — page {page}/{pages}'
