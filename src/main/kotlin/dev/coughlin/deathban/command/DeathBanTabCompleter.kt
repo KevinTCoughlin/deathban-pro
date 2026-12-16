@@ -14,12 +14,14 @@ class DeathBanTabCompleter(
     private val plugin: DeathBanPlugin,
     private val dataManager: PlayerDataManager,
     private val banManager: BanManager,
+    // Monotonic: on the wall clock, a clock set back stopped every refresh until it caught up.
+    private val nanoTime: () -> Long = System::nanoTime,
 ) : TabCompleter {
     @Volatile private var cachedStoredNames: List<String> = emptyList()
 
     @Volatile private var cachedBannedNames: List<String> = emptyList()
 
-    @Volatile private var lastCacheRefresh: Long = 0L
+    @Volatile private var lastCacheRefresh: Long? = null
 
     override fun onTabComplete(
         sender: CommandSender,
@@ -159,8 +161,9 @@ class DeathBanTabCompleter(
     }
 
     private fun refreshCacheIfStale() {
-        val now = System.currentTimeMillis()
-        if (now - lastCacheRefresh < CACHE_TTL_MS) return
+        val now = nanoTime()
+        val last = lastCacheRefresh
+        if (last != null && now - last < CACHE_TTL_NANOS) return
         lastCacheRefresh = now
 
         plugin.server.scheduler.runTaskAsynchronously(
@@ -192,6 +195,6 @@ class DeathBanTabCompleter(
     ): List<String> = options.filter { it.lowercase().startsWith(prefix.lowercase()) }
 
     companion object {
-        private const val CACHE_TTL_MS = 30_000L // 30 seconds
+        private const val CACHE_TTL_NANOS = 30_000_000_000L // 30 seconds
     }
 }
