@@ -3,6 +3,8 @@ package dev.coughlin.deathban.data
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.plugin.Plugin
 import java.io.File
+import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -32,9 +34,12 @@ class PlayerDataManager(
 
     fun getCached(uuid: UUID): PlayerData? = cache[uuid]?.snapshot()
 
-    fun getOrCreate(uuid: UUID): PlayerData = cache.getOrPut(uuid) { load(uuid) ?: PlayerData(uuid) }
+    fun getOrCreate(uuid: UUID): PlayerData = cache.getOrPut(uuid) { loadForCache(uuid) ?: PlayerData(uuid) }
 
-    fun get(uuid: UUID): PlayerData? = cache[uuid] ?: load(uuid)?.let { cache.putIfAbsent(uuid, it) ?: it }
+    fun get(uuid: UUID): PlayerData? = cache[uuid] ?: loadForCache(uuid)?.let { cache.putIfAbsent(uuid, it) ?: it }
+
+    /** [load], and a record whose times had to be moved back to now is saved by [saveAll]. */
+    private fun loadForCache(uuid: UUID): PlayerData? = load(uuid) { dirty.add(uuid) }
 
     /**
      * Pre-load a player's data into the cache.
@@ -197,7 +202,10 @@ class PlayerDataManager(
         AtomicFileWriter.write(file, config.saveToString())
     }
 
-    private fun load(uuid: UUID): PlayerData? {
+    private fun load(
+        uuid: UUID,
+        onClockWentBack: () -> Unit = {},
+    ): PlayerData? {
         val file = getPlayerFile(uuid)
         if (!file.exists()) return null
 
@@ -275,7 +283,49 @@ class PlayerDataManager(
                 )
             }.onFailure { logger.warning("Skipping corrupted history record for $uuid: ${it.message}") }
         }
+        if (clampFutureTimes(data, Instant.now())) {
+            logger.warning(
+                "$uuid has saved times after now, so the server clock went back. " +
+                    "Its ban, if any, now runs its full length from now; its deaths count from now.",
+            )
+            onClockWentBack()
+        }
         return data
+    }
+
+    /**
+     * A ban, death or last death saved with a time after [now] can only come from a clock
+     * that has since gone back. Left as saved, a 1h ban started at a clock an hour, or a
+     * year, ahead held the player for that much longer, and such deaths stayed in the
+     * rolling window and held off the offense reset just as long. The ban keeps its full
+     * length from [now], never more than it was given; those times become [now].
+     */
+    private fun clampFutureTimes(
+        data: PlayerData,
+        now: Instant,
+    ): Boolean {
+        var changed = false
+        data.currentBan?.let { ban ->
+            if (ban.startTime.isAfter(now)) {
+                data.currentBan = ban.copy(startTime = now, endTime = now.plus(Duration.between(ban.startTime, ban.endTime)))
+                changed = true
+            }
+        }
+        data.lastDeathTime?.let { last ->
+            if (last.isAfter(now)) {
+                data.lastDeathTime = now
+                changed = true
+            }
+        }
+        data.deaths.replaceAll { death ->
+            if (death.timestamp.isAfter(now)) {
+                changed = true
+                death.copy(timestamp = now)
+            } else {
+                death
+            }
+        }
+        return changed
     }
 
     private fun getPlayerFile(uuid: UUID) = File(playersFolder, "$uuid.yml")

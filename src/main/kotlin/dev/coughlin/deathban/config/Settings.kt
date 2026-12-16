@@ -78,7 +78,8 @@ class Settings(
     val bypassPermission: String = config.getString("bypass-permission") ?: "deathban.bypass"
 
     // Theme configuration
-    val themeId: String = config.getString("theme") ?: "default"
+    // Theme ids are lowercase, and /deathban theme set lowercases what it is given.
+    val themeId: String = config.getString("theme")?.trim()?.lowercase() ?: "default"
     val themeSoundsEnabled: Boolean = bool(config, "theme-sounds", true)
     val themeParticlesEnabled: Boolean = bool(config, "theme-particles", true)
 
@@ -312,6 +313,10 @@ internal fun requireValidYaml(file: File) {
         } catch (e: YAMLException) {
             // A tag such as `url: !x "..."` gets past Bukkit's wrapping as SnakeYAML's own
             // exception, which escaped onEnable and /deathban reload with the line in it.
+            e
+        } catch (e: RuntimeException) {
+            // A standard tag on a bad value gets past both: `max-deaths: !!int abc` throws
+            // the JDK's NumberFormatException, which escaped onEnable and /deathban reload.
             e
         }
     // The error quotes the bad line, which may be discord-webhook.url's. It is logged

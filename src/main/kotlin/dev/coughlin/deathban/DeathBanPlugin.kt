@@ -207,7 +207,11 @@ class DeathBanPlugin : JavaPlugin() {
         messages.reload()
         warnUnknownCauseNames()
         themeManager.reload()
-        themeManager.setActiveTheme(settings.themeId)
+        if (!themeManager.setActiveTheme(settings.themeId)) {
+            // Startup warns and uses the default. Reload kept whatever theme was active, silently.
+            themeManager.setActiveTheme("default")
+            logger.warning("Theme '${settings.themeId}' not found, using default")
+        }
         webhook.configure(settings.webhook)
         dataManager.saveAll()
         dataManager.clearCache()

@@ -6,7 +6,6 @@ import dev.coughlin.deathban.util.TimeUtil
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.TextReplacementConfig
 import org.bukkit.configuration.file.YamlConfiguration
-import org.yaml.snakeyaml.error.YAMLException
 import java.io.File
 import java.time.Duration
 import java.util.logging.Logger
@@ -20,9 +19,10 @@ class Messages(
     private fun load(): YamlConfiguration =
         try {
             YamlConfiguration.loadConfiguration(file)
-        } catch (e: YAMLException) {
+        } catch (e: RuntimeException) {
             // loadConfiguration logs a syntax error and reads the file as empty, but a tag
-            // such as `ignored: !Not counted` got through and broke startup and reload.
+            // got through and broke startup and reload: `ignored: !Not counted` as
+            // SnakeYAML's YAMLException, `prefix: !!int x` as a NumberFormatException.
             logger.severe("Cannot load ${file.name}, so the default messages are used: ${e.message?.lineSequence()?.firstOrNull()}")
             YamlConfiguration()
         }.also { loaded ->

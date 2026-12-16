@@ -88,9 +88,13 @@ class PlayerDataFuzzTest {
             else -> Instant.ofEpochMilli(nextLong(-62_135_596_800_000L, 0))
         }
 
+    // A ban start, death or last death after now is read back as now: only a clock that
+    // went back saves one (ClockWentBackTest). Those are generated up to now.
+    private fun Random.pastInstant(): Instant = instant().let { if (it.isAfter(Instant.now())) Instant.now() else it }
+
     private fun Random.ban(): BanRecord =
         BanRecord(
-            startTime = instant(),
+            startTime = pastInstant(),
             endTime = instant(),
             offenseLevel = nextInt(0, 1000),
             deathCause = text(),
@@ -102,11 +106,11 @@ class PlayerDataFuzzTest {
         PlayerData(
             uuid = uuid,
             offenseLevel = nextInt(0, Int.MAX_VALUE),
-            lastDeathTime = if (nextBoolean()) instant() else null,
+            lastDeathTime = if (nextBoolean()) pastInstant() else null,
             deaths =
                 MutableList(nextInt(0, 6)) {
                     DeathRecord(
-                        timestamp = instant(),
+                        timestamp = pastInstant(),
                         world = text(),
                         cause = text(),
                         killer = if (nextBoolean()) UUID(nextLong(), nextLong()) else null,

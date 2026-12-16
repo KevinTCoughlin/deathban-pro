@@ -35,6 +35,11 @@ object YamlFiles {
                 e
             } catch (e: IOException) {
                 e
+            } catch (e: RuntimeException) {
+                // A standard tag on a bad value, such as `offense-level: !!int x`, throws the
+                // JDK's NumberFormatException. It escaped the read, so a banned player's
+                // login check failed with an exception and let them join.
+                e
             }
         val kept = File(file.parentFile, "${file.name}.corrupt-${Instant.now().toEpochMilli()}")
         val copied = runCatching { file.copyTo(kept) }.isSuccess

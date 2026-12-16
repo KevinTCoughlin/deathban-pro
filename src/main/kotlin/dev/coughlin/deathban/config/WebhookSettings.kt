@@ -108,6 +108,9 @@ class WebhookUrl private constructor(
                     TOKEN_TAIL.findAll(source).flatMap { tail -> TOKEN_CHARS.findAll(tail.groupValues[1]).map { it.value } } +
                         LONG_RUN.findAll(source).map { it.value }
                 ).toList()
+                    // SnakeYAML's !!int and !!float drop every `_` before quoting the value
+                    // in a NumberFormatException, so the token also appears without them.
+                    .flatMap { listOf(it, it.replace("_", "")) }
             val partial =
                 if (tokens.isEmpty()) {
                     text
