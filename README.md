@@ -136,6 +136,8 @@ discord-webhook:
     shared-lives: true
 ```
 
+A key DeathBan Pro does not read, such as a misspelled `max-death`, is logged as a warning at startup and on `/deathban reload`, with a "Did you mean" hint when a known key is close. So is a world in `enabled-worlds` that is not loaded. `/deathban reload` shows these warnings to whoever ran it. World names match without regard to case.
+
 ## New-player grace period
 
 With `grace-period.enabled: true`, a player's deaths do not count until `grace-period.duration` has passed since they first joined the server. Such a death is not recorded, costs no shared life, and bans no one; the player is told that it did not count and how long the grace period has left. Players in the grace period are also told on joining, and `/deathban check` shows the time left to the player and to admins checking them.

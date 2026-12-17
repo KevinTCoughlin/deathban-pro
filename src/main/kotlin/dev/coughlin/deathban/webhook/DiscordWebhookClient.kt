@@ -19,7 +19,8 @@ import java.util.logging.Logger
  * [offer] never blocks: a full queue drops the message and counts it. The worker sends
  * one message at a time, at most one every [minInterval] (2 s keeps under Discord's
  * 30 messages a minute per channel), waits out a 429's `retry_after` and an exhausted
- * bucket's `X-RateLimit-Reset-After`, and gives every request [requestTimeout].
+ * bucket's `X-RateLimit-Reset-After`, retries a 502, 503 or 504 after [gatewayBackoff]
+ * (twice that the second time), and gives every request [requestTimeout].
  * Nothing it logs contains the webhook token.
  */
 class DiscordWebhookClient internal constructor(
@@ -33,6 +34,7 @@ class DiscordWebhookClient internal constructor(
     connectTimeout: Duration = Duration.ofSeconds(5),
     private val maxRetryAfter: Duration = Duration.ofMinutes(5),
     private val maxAttempts: Int = 3,
+    private val gatewayBackoff: Duration = Duration.ofSeconds(2),
 ) {
     constructor(url: WebhookUrl, logger: Logger, userAgent: String) : this(url.uri, url.masked, logger, userAgent)
 
@@ -174,6 +176,14 @@ class DiscordWebhookClient internal constructor(
                     logger.warning("Discord webhook $label is rate limited; retrying in ${wait.toMillis()} ms")
                     waitUntil(notBefore)
                 }
+                // Discord's gateway errors: the message was not posted, and Discord asks for a
+                // retry. Failed at once, a brief Discord outage lost every ban post in it.
+                status in RETRY_STATUSES && attempt < maxAttempts -> {
+                    val wait = gatewayBackoff.multipliedBy(attempt.toLong())
+                    notBefore = maxOf(notBefore, System.nanoTime() + wait.toNanos())
+                    logger.warning("Discord webhook $label answered HTTP $status; retrying in ${wait.toMillis()} ms")
+                    waitUntil(notBefore)
+                }
                 else -> {
                     val hint = if (status == 401 || status == 404) "; check discord-webhook.url" else ""
                     fail(job, "HTTP $status$hint")
@@ -262,6 +272,7 @@ class DiscordWebhookClient internal constructor(
         private const val POLL_MS = 250L
         private const val JOIN_AFTER_INTERRUPT_MS = 1000L
         private const val DROP_LOG_EVERY = 50L
+        private val RETRY_STATUSES = setOf(502, 503, 504)
         private val RETRY_AFTER_JSON = Regex("\"retry_after\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)")
     }
 }

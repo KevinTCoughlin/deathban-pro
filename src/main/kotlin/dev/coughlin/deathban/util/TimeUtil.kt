@@ -12,10 +12,10 @@ object TimeUtil {
     // 400000000000d parsed, then every ban that used it threw. 100,000 years
     // still allows "effectively permanent" values such as 999999h.
     private val maxDuration = Duration.ofDays(36_524_250)
-    private val formatter =
-        DateTimeFormatter
-            .ofPattern("MMM d, yyyy h:mm a")
-            .withZone(ZoneId.systemDefault())
+
+    // With the zone: a return time in the server's zone read as the player's own, and in
+    // the hour a DST change repeats, "1:30 AM" named two times an hour apart.
+    private val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a z")
 
     fun parseDuration(input: String): Duration {
         val trimmed = input.trim().lowercase()
@@ -60,7 +60,11 @@ object TimeUtil {
         }.trim().ifEmpty { "0s" }
     }
 
-    fun formatInstant(instant: Instant): String = formatter.format(instant)
+    /** [instant] as a date and time in [zone] (the server's), with the zone's name. */
+    fun formatInstant(
+        instant: Instant,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): String = formatter.withZone(zone).format(instant)
 
     fun durationUntil(instant: Instant): Duration = Duration.between(Instant.now(), instant)
 }

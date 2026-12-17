@@ -64,6 +64,8 @@ offense-reset:
 # World configuration
 # Leave enabled-worlds empty to enable in all worlds
 # Use disabled-worlds to exclude specific worlds
+# Names match without regard to case. A name that is not a loaded world is warned
+# about at startup and on /deathban reload.
 enabled-worlds: []
 disabled-worlds:
   - world_lobby
@@ -134,8 +136,9 @@ death-causes:
 # the channel. DeathBan Pro never logs it, only the host and webhook id.
 #
 # Messages are posted in a background thread, at most one every 2 seconds, and wait
-# out Discord's rate limits. If more than 100 are waiting, new ones are dropped and
-# counted (see /deathban webhook status). They never ping @everyone, roles or users.
+# out Discord's rate limits. A 502, 503 or 504 from Discord is tried again twice.
+# If more than 100 are waiting, new ones are dropped and counted (see
+# /deathban webhook status). They never ping @everyone, roles or users.
 # The text is the "discord" section of messages.yml.
 discord-webhook:
   enabled: false

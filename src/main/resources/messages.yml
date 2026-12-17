@@ -55,6 +55,8 @@ commands:
   pardon-not-banned: "&c{player} is not currently banned"
   pardon-notification: "&aYou have been pardoned by an admin. Welcome back!"
   reload-success: "&aConfiguration reloaded"
+  # A config.yml setting that does nothing, such as a misspelled key, after a reload
+  reload-warning: "&e{warning}"
 
 shared-lives:
   pool-status: "&7Shared Lives Pool &8(&e{pool}&8)&7: &a{lives}&7/&e{max}"

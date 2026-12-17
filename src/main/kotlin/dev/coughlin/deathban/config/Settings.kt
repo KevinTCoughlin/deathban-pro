@@ -8,6 +8,7 @@ import org.yaml.snakeyaml.error.YAMLException
 import java.io.File
 import java.time.Duration
 import java.time.Instant
+import java.util.Locale
 
 enum class BanMode {
     INDIVIDUAL,
@@ -262,10 +263,17 @@ class Settings(
             listOf("shared-lives", "rolling-window", "offense-reset", "grace-period", "discord-webhook", "discord-webhook.events")
     }
 
+    // Bukkit finds worlds by name without regard to case (getWorld("World") is "world"), and
+    // so do commands such as /mv tp. Matched exactly, `disabled-worlds: [World_Lobby]` left
+    // deaths counting in world_lobby, and `enabled-worlds: [Hardcore]` counted none at all.
+    private val enabledLower = enabledWorlds.mapTo(HashSet()) { it.lowercase(Locale.ROOT) }
+    private val disabledLower = disabledWorlds.mapTo(HashSet()) { it.lowercase(Locale.ROOT) }
+
     fun isWorldEnabled(worldName: String): Boolean {
-        if (disabledWorlds.contains(worldName)) return false
-        if (enabledWorlds.isEmpty()) return true
-        return enabledWorlds.contains(worldName)
+        val name = worldName.lowercase(Locale.ROOT)
+        if (name in disabledLower) return false
+        if (enabledLower.isEmpty()) return true
+        return name in enabledLower
     }
 }
 

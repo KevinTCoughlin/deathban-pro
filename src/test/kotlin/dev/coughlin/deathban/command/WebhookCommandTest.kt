@@ -69,6 +69,24 @@ class WebhookCommandTest {
     }
 
     @Test
+    fun `reload shows its config warnings, as plain text, up to eight and a count`() {
+        val components = mutableListOf<Component>()
+        val warnings = listOf("config.yml: '<click:run_command:/op x>hi' is not a setting") + (1..9).map { "w$it" }
+        every { plugin.reload() } returns warnings
+        every { sender.sendMessage(any<Component>()) } answers { components += firstArg<Component>() }
+        every { sender.hasPermission(any<String>()) } returns true
+        DeathBanCommand(plugin, messages(), mockk(relaxed = true), OffenseManager(Settings(YamlConfiguration())), mockk(relaxed = true))
+            .onCommand(sender, mockk<Command>(), "deathban", arrayOf("reload"))
+
+        val lines = components.map { PlainTextComponentSerializer.plainText().serialize(it) }
+        assertEquals(10, lines.size, lines.toString())
+        assertTrue(lines[0].contains("Configuration reloaded"), lines[0])
+        assertEquals(warnings[0], lines[1])
+        assertEquals("...and 2 more in the console", lines[9])
+        assertTrue(components.none { it.clickEvent() != null || it.children().any { child -> child.clickEvent() != null } })
+    }
+
+    @Test
     fun `webhook test needs deathban admin`() {
         run("webhook", "test", permissions = setOf("deathban.use"))
         verify(exactly = 0) { webhook.test(any(), any()) }
