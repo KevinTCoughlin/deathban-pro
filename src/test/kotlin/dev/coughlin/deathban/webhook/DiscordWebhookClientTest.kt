@@ -93,6 +93,7 @@ class DiscordWebhookClientTest {
         connectTimeout = Duration.ofSeconds(2),
         maxRetryAfter = Duration.ofSeconds(5),
         maxAttempts = maxAttempts,
+        gatewayBackoff = Duration.ofMillis(100),
     ).also { clients += it }
 
     private fun noContent(exchange: HttpExchange) {
@@ -176,6 +177,39 @@ class DiscordWebhookClientTest {
         assertTrue(outcome.reason.contains("429"))
         assertEquals(3, received.size)
         assertEquals(1, client.failed)
+    }
+
+    @Test
+    fun `a 502, 503 or 504 is retried after a backoff, and the message is sent`() {
+        responses += respond(502, "<html>Bad Gateway</html>")
+        responses += respond(503)
+        val done = outcomes()
+        val client = client(maxAttempts = 3)
+        client.offer("through the outage", done::add)
+
+        assertEquals(DiscordWebhookClient.Outcome.Sent(204), done.poll(5, TimeUnit.SECONDS))
+        assertEquals(3, received.size)
+        assertTrue(received.all { "through the outage" in it.body })
+        // 100 ms, then 200 ms.
+        assertTrue(Duration.ofNanos(received[1].at - received[0].at) >= Duration.ofMillis(90))
+        assertTrue(Duration.ofNanos(received[2].at - received[1].at) >= Duration.ofMillis(190))
+        assertEquals(1, client.sent)
+        assertEquals(0, client.failed)
+    }
+
+    @Test
+    fun `gateway errors give up after the last attempt, and other errors are not retried`() {
+        repeat(2) { responses += respond(504) }
+        responses += respond(500)
+        val done = outcomes()
+        val client = client(maxAttempts = 2)
+        client.offer("a", done::add)
+        assertTrue(assertIs<DiscordWebhookClient.Outcome.Failed>(done.poll(5, TimeUnit.SECONDS)).reason.contains("504"))
+        client.offer("b", done::add)
+        assertTrue(assertIs<DiscordWebhookClient.Outcome.Failed>(done.poll(5, TimeUnit.SECONDS)).reason.contains("500"))
+
+        assertEquals(3, received.size)
+        assertEquals(2, client.failed)
     }
 
     @Test
