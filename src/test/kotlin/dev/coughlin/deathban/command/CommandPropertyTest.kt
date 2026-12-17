@@ -173,7 +173,10 @@ class CommandPropertyTest {
             every { settings } returns Settings(YamlConfiguration())
             every { sharedLivesManager } returns lives
             every { logger } returns Logger.getLogger("CommandPropertyTest").apply { level = Level.OFF }
-            every { reload() } answers { calls += "reload" }
+            every { reload() } answers {
+                calls += "reload"
+                emptyList()
+            }
             every { themeManager } returns
                 mockk<ThemeManager>(relaxed = true) {
                     every { getAvailableThemeIds() } returns listOf("default", "halloween")

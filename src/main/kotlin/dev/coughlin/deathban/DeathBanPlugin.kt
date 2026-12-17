@@ -3,6 +3,7 @@ package dev.coughlin.deathban
 import dev.coughlin.deathban.command.DeathBanCommand
 import dev.coughlin.deathban.command.DeathBanTabCompleter
 import dev.coughlin.deathban.config.BanMode
+import dev.coughlin.deathban.config.ConfigKeys
 import dev.coughlin.deathban.config.DamageTypes
 import dev.coughlin.deathban.config.Messages
 import dev.coughlin.deathban.config.Settings
@@ -85,6 +86,9 @@ class DeathBanPlugin : JavaPlugin() {
         }
         messages = Messages(File(dataFolder, "messages.yml"), logger)
         warnUnknownCauseNames()
+        unknownKeys().forEach(logger::warning)
+        // Worlds other plugins load (Multiverse) exist once every plugin is enabled.
+        server.scheduler.runTask(this, Runnable { unknownWorlds().forEach(logger::warning) })
 
         // Initialize theme manager
         themeManager = ThemeManager(dataFolder, logger)
@@ -197,7 +201,11 @@ class DeathBanPlugin : JavaPlugin() {
         logger.info("DeathBan Pro disabled")
     }
 
-    fun reload() {
+    /**
+     * Reloads every file. Returns the warnings it logged about config.yml (unknown keys,
+     * unknown worlds), so /deathban reload can show them to whoever ran it.
+     */
+    fun reload(): List<String> {
         settings =
             reloadSettings({ config }, DamageTypes.fromRegistry()) {
                 // Bukkit loads a file it cannot parse as empty. Report the YAML error instead.
@@ -240,7 +248,13 @@ class DeathBanPlugin : JavaPlugin() {
         unregisterListeners()
         registerListeners()
         registerCommands()
+
+        return (unknownKeys() + unknownWorlds()).onEach(logger::warning)
     }
+
+    private fun unknownKeys(): List<String> = config.defaults?.let { ConfigKeys.unknown(config, it) }.orEmpty()
+
+    private fun unknownWorlds(): List<String> = ConfigKeys.unknownWorlds(settings, server.worlds.map { it.name })
 
     /**
      * Cause names in messages.yml only change wording, so a damage type the server does

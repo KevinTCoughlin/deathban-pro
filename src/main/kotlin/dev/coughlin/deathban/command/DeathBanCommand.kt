@@ -551,20 +551,36 @@ class DeathBanCommand(
             return true
         }
 
-        try {
-            plugin.reload()
-        } catch (e: IllegalArgumentException) {
+        val warnings =
+            try {
+                plugin.reload()
+            } catch (e: IllegalArgumentException) {
+                sender.sendMessage(
+                    messages.prefixed(
+                        "errors.invalid-config",
+                        "detail" to (e.message ?: "invalid configuration"),
+                    ),
+                )
+                plugin.logger.warning("Rejected configuration reload: ${e.message}")
+                return true
+            }
+        sender.sendMessage(messages.getReloadSuccess())
+        // A reload from a phone showed "reloaded" while a typo did nothing; the warnings
+        // went only to the console.
+        warnings.take(MAX_RELOAD_WARNINGS).forEach { sender.sendMessage(messages.get("commands.reload-warning", "warning" to it)) }
+        if (warnings.size > MAX_RELOAD_WARNINGS) {
             sender.sendMessage(
-                messages.prefixed(
-                    "errors.invalid-config",
-                    "detail" to (e.message ?: "invalid configuration"),
+                messages.get(
+                    "commands.reload-warning",
+                    "warning" to "...and ${warnings.size - MAX_RELOAD_WARNINGS} more in the console",
                 ),
             )
-            plugin.logger.warning("Rejected configuration reload: ${e.message}")
-            return true
         }
-        sender.sendMessage(messages.getReloadSuccess())
         plugin.logger.info("Configuration reloaded by ${sender.name}")
         return true
+    }
+
+    private companion object {
+        const val MAX_RELOAD_WARNINGS = 8
     }
 }
