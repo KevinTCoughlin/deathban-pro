@@ -26,6 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Temurin JDK 25
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -55,17 +56,23 @@ jobs:
         run: bash scripts/test-validate-release-version.sh
 
       - name: Build
-        run: ./gradlew check shadowJar --no-daemon -Pversion=${{ steps.version.outputs.VERSION }}
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: ./gradlew check shadowJar --no-daemon -Pversion="$VERSION"
 
       - name: Verify embedded version
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          unzip -p "build/libs/DeathBanPro-${{ steps.version.outputs.VERSION }}.jar" plugin.yml |
-            grep -Fx "version: ${{ steps.version.outputs.VERSION }}"
+          unzip -p "build/libs/DeathBanPro-${VERSION}.jar" plugin.yml |
+            grep -Fx "version: ${VERSION}"
 
       - name: Rename JAR with version
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
           mkdir -p build/release
-          cp "build/libs/DeathBanPro-${{ steps.version.outputs.VERSION }}.jar" build/release/
+          cp "build/libs/DeathBanPro-${VERSION}.jar" build/release/
 
       - name: Generate Changelog
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
@@ -78,8 +85,10 @@ jobs:
 
       - name: Update CHANGELOG.md
         if: steps.git-cliff.outcome == 'success'
+        env:
+          CHANGELOG_PATH: ${{ steps.git-cliff.outputs.changelog }}
         run: |
-          cat ${{ steps.git-cliff.outputs.changelog }} > CHANGELOG.md.tmp
+          cat "$CHANGELOG_PATH" > CHANGELOG.md.tmp
           mv CHANGELOG.md.tmp CHANGELOG.md
 
       - name: Select release notes

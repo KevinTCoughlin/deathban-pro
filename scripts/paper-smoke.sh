@@ -43,12 +43,13 @@ log="${work}/smoke.log"
 failed=0
 server_pid=""
 server_in=""
+paper_partial=""
 
 cleanup() {
   local status=$?
   if [[ -n "${server_pid}" ]] && kill -0 "${server_pid}" 2>/dev/null; then
     if [[ -n "${server_in}" ]]; then
-      echo stop >&"${server_in}" 2>/dev/null || true
+      { echo stop >&"${server_in}"; } 2>/dev/null || true
     fi
     local _i
     for _i in $(seq 1 30); do
@@ -57,6 +58,9 @@ cleanup() {
     done
     kill "${server_pid}" 2>/dev/null || true
     wait "${server_pid}" 2>/dev/null || true
+  fi
+  if [[ -n "${paper_partial}" ]]; then
+    rm -f "${paper_partial}"
   fi
   if [[ "${failed}" -ne 0 || "${status}" -ne 0 ]]; then
     echo "----- Paper smoke log (last 200 lines) -----" >&2
@@ -89,13 +93,15 @@ spawn-protection=0
 sync-chunk-writes=false
 EOF
 
-meta="$(curl -fsSL -A "${USER_AGENT}" "https://fill.papermc.io/v3/projects/paper/versions/${PAPER_VERSION}/builds/${PAPER_BUILD}")"
+meta="$(curl --proto '=https' --tlsv1.2 -fsSL -A "${USER_AGENT}" "https://fill.papermc.io/v3/projects/paper/versions/${PAPER_VERSION}/builds/${PAPER_BUILD}")"
 paper_url="$(printf '%s' "${meta}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["downloads"]["server:default"]["url"])')"
 paper_sha="$(printf '%s' "${meta}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["downloads"]["server:default"]["checksums"]["sha256"])')"
 paper_jar="${work}/paper-${PAPER_VERSION}-${PAPER_BUILD}.jar"
 if [[ ! -f "${paper_jar}" ]] || ! echo "${paper_sha}  ${paper_jar}" | sha256sum -c --status; then
-  curl -fsSL -A "${USER_AGENT}" -o "${paper_jar}.partial" "${paper_url}"
-  mv "${paper_jar}.partial" "${paper_jar}"
+  paper_partial="${paper_jar}.partial"
+  curl --proto '=https' --tlsv1.2 -fsSL -A "${USER_AGENT}" -o "${paper_partial}" "${paper_url}"
+  mv "${paper_partial}" "${paper_jar}"
+  paper_partial=""
   echo "${paper_sha}  ${paper_jar}" | sha256sum -c --status
 fi
 
@@ -103,6 +109,7 @@ cd "${work}"
 coproc SERVER (
   java -Xms512M -Xmx1024M -Dcom.mojang.eula.agree=true -jar "${paper_jar}" --nogui >"${log}" 2>&1
 )
+# shellcheck disable=SC2153 # coproc sets SERVER_PID
 server_pid="${SERVER_PID}"
 server_in="${SERVER[1]}"
 

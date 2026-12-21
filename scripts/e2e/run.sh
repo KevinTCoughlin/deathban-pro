@@ -65,6 +65,7 @@ log="${work}/e2e.log"
 failed=0
 server_pid=""
 server_in=""
+paper_partial=""
 
 stop_server() {
   if [[ -n "${server_pid}" ]] && kill -0 "${server_pid}" 2>/dev/null; then
@@ -86,6 +87,9 @@ stop_server() {
 cleanup() {
   local status=$?
   stop_server
+  if [[ -n "${paper_partial}" ]]; then
+    rm -f "${paper_partial}"
+  fi
   if [[ "${failed}" -ne 0 || "${status}" -ne 0 ]]; then
     echo "----- Paper e2e log (last 200 lines) -----" >&2
     tail -n 200 "${log}" >&2 || true
@@ -183,12 +187,14 @@ sync-chunk-writes=false
 EOF
 
 paper_jar="${cache}/paper-${PAPER_VERSION}-${PAPER_BUILD}.jar"
-meta="$(curl -fsSL -A "${USER_AGENT}" "https://fill.papermc.io/v3/projects/paper/versions/${PAPER_VERSION}/builds/${PAPER_BUILD}")"
+meta="$(curl --proto '=https' --tlsv1.2 -fsSL -A "${USER_AGENT}" "https://fill.papermc.io/v3/projects/paper/versions/${PAPER_VERSION}/builds/${PAPER_BUILD}")"
 paper_sha="$(printf '%s' "${meta}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["downloads"]["server:default"]["checksums"]["sha256"])')"
 if ! echo "${paper_sha}  ${paper_jar}" | sha256sum -c --status 2>/dev/null; then
   paper_url="$(printf '%s' "${meta}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["downloads"]["server:default"]["url"])')"
-  curl -fsSL -A "${USER_AGENT}" -o "${paper_jar}.partial" "${paper_url}"
-  mv "${paper_jar}.partial" "${paper_jar}"
+  paper_partial="${paper_jar}.partial"
+  curl --proto '=https' --tlsv1.2 -fsSL -A "${USER_AGENT}" -o "${paper_partial}" "${paper_url}"
+  mv "${paper_partial}" "${paper_jar}"
+  paper_partial=""
   echo "${paper_sha}  ${paper_jar}" | sha256sum -c --status
 fi
 cp "${plugin_jar}" "${work}/plugins/DeathBanPro.jar"

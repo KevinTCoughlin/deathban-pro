@@ -7,6 +7,11 @@ services:
       - ..:/workspace:cached
     command: sleep infinity
     network_mode: service:minecraft
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
 
   minecraft:
     image: itzg/minecraft-server:java25
@@ -24,6 +29,17 @@ services:
     volumes:
       - minecraft-data:/data
       - ../build/libs:/plugins:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     tty: true
     stdin_open: true
 

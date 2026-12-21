@@ -2,7 +2,7 @@
 # Deploy plugin to local Minecraft server for testing
 # Usage: ./scripts/deploy-local.sh [server-path]
 
-set -e
+set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
@@ -24,11 +24,14 @@ cd "$PROJECT_DIR"
 ./gradlew shadowJar --no-daemon -q
 
 # Find the built JAR
-JAR_FILE=$(ls -1 build/libs/*.jar 2>/dev/null | head -1)
-if [ -z "$JAR_FILE" ]; then
+shopt -s nullglob
+jars=(build/libs/*.jar)
+shopt -u nullglob
+if [ ${#jars[@]} -eq 0 ]; then
     echo "Error: No JAR file found in build/libs/"
     exit 1
 fi
+JAR_FILE="${jars[0]}"
 
 # Copy to server
 echo "Deploying $JAR_FILE to $PLUGINS_PATH/DeathBanPro.jar"
