@@ -9,7 +9,7 @@ plugins {
     // 2.5.0 support is CodeQL 2.27.8, which is not released (github/codeql#23167, reopened 2026-12-08).
     kotlin("jvm") version "2.4.21"
     id("com.gradleup.shadow") version "9.6.1"
-    id("org.jlleitschuh.gradle.ktlint") version "15.0.0"
+    id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
     jacoco
 }
 
