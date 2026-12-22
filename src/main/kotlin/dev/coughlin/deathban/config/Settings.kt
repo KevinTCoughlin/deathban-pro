@@ -118,7 +118,12 @@ class Settings(
         // Left out of the file, the section is the default. getConfigurationSection would
         // instead make an empty one from the shipped config.yml's, which is refused below.
         if (!config.contains("ban-durations", true)) return defaultBanDurations()
-        val section = config.getConfigurationSection("ban-durations") ?: return defaultBanDurations()
+        val section =
+            config.getConfigurationSection("ban-durations")
+                ?: run {
+                    reject("ban-durations must be a section")
+                    return defaultBanDurations()
+                }
         val keys = section.getKeys(false)
         if (keys.isEmpty()) {
             reject("ban-durations must contain at least one offense level")
