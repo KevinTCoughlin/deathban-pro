@@ -107,10 +107,14 @@ class DeathBanTabCompleter(
                 if (sender.hasPermission("deathban.admin")) listOf("status", "test") else emptyList()
 
             "theme" ->
-                buildList {
-                    add("list")
-                    if (sender.hasPermission("deathban.admin")) add("set")
-                    add("preview")
+                if (!sender.hasPermission("deathban.use")) {
+                    emptyList()
+                } else {
+                    buildList {
+                        add("list")
+                        if (sender.hasPermission("deathban.admin")) add("set")
+                        add("preview")
+                    }
                 }
 
             else -> emptyList()
@@ -124,12 +128,26 @@ class DeathBanTabCompleter(
     ): List<String> =
         when (subcommand.lowercase()) {
             "theme" ->
-                when (secondArg.lowercase()) {
-                    "set", "preview" -> plugin.themeManager.getAvailableThemeIds()
-                    else -> emptyList()
+                if (!sender.hasPermission("deathban.use")) {
+                    emptyList()
+                } else {
+                    when (secondArg.lowercase()) {
+                        "set" ->
+                            if (sender.hasPermission("deathban.admin")) {
+                                plugin.themeManager.getAvailableThemeIds()
+                            } else {
+                                emptyList()
+                            }
+                        "preview" -> plugin.themeManager.getAvailableThemeIds()
+                        else -> emptyList()
+                    }
                 }
             "team" ->
-                if (secondArg.equals("join", ignoreCase = true) && sender.hasPermission("deathban.team.manage")) {
+                if (
+                    secondArg.equals("join", ignoreCase = true) &&
+                    sender.hasPermission("deathban.use") &&
+                    sender.hasPermission("deathban.team.manage")
+                ) {
                     plugin.sharedLivesManager
                         ?.getAllPools()
                         ?.map { it.id }
