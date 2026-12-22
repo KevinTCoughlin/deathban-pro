@@ -128,4 +128,23 @@ class MessagesTest {
         messages.reload()
         assertEquals(null, messages.editedBanTitle())
     }
+
+    @Test
+    fun `getKickMessage uses shared-lives kick message for shared pool bans`() {
+        val file = File(tempDir, "messages.yml")
+        file.writeText(javaClass.getResource("/messages.yml")!!.readText())
+        val messages = Messages(file)
+        val sharedBan =
+            BanRecord(
+                startTime = Instant.now(),
+                endTime = Instant.now().plusSeconds(3600),
+                offenseLevel = 0,
+                deathCause = "FALL",
+                poolId = "global",
+            )
+
+        val kick = plain.serialize(messages.getKickMessage(sharedBan))
+        assertTrue(kick.contains("shared lives pool is empty"), kick)
+        assertFalse(kick.contains("Offense Level"), kick)
+    }
 }
