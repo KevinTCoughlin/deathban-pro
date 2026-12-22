@@ -100,6 +100,32 @@ class JoinListenerTest {
     }
 
     @Test
+    fun `shared pool ban shows shared-lives kick message on reconnect`() {
+        val playerId = UUID.randomUUID()
+        val dataManager = PlayerDataManager(tempDir, Logger.getLogger("join-shared"))
+        val data = dataManager.getOrCreate(playerId)
+        data.currentBan =
+            BanRecord(
+                startTime = Instant.now(),
+                endTime = Instant.now().plusSeconds(3600),
+                offenseLevel = 0,
+                deathCause = "LAVA",
+                poolId = "alpha",
+            )
+        dataManager.save(data)
+        val listener = JoinListener(mockk(relaxed = true), messages(), dataManager)
+        val event = validateEvent(playerId)
+
+        listener.onConnectionValidate(event)
+
+        val reason = slot<Component>()
+        verify(exactly = 1) { event.kickMessage(capture(reason)) }
+        val text = PlainTextComponentSerializer.plainText().serialize(reason.captured)
+        assertTrue(text.contains("shared lives pool is empty"), text)
+        assertTrue(!text.contains("Offense Level"), text)
+    }
+
+    @Test
     fun `expired ban is cleared once and the return title uses the old timings`() {
         val playerId = UUID.randomUUID()
         val dataManager = PlayerDataManager(tempDir, Logger.getLogger("join-expired"))

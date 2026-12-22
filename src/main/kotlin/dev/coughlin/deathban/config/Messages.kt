@@ -112,6 +112,9 @@ class Messages(
 
     fun getKickMessage(ban: BanRecord): Component {
         val remaining = TimeUtil.durationUntil(ban.endTime)
+        if (ban.poolId != null) {
+            return getSharedLivesKickMessage(remaining, TimeUtil.formatInstant(ban.endTime))
+        }
         return get(
             "ban.kick-message",
             "duration" to TimeUtil.formatDuration(remaining),
