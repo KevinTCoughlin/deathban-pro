@@ -391,7 +391,7 @@ class DeathBanCommand(
                     return true
                 }
                 val teamName = args[2].lowercase()
-                if (manager.getPool(teamName) == null) {
+                if (!SharedLivesManager.isValidTeamId(teamName) || manager.getPool(teamName) == null) {
                     sender.sendMessage(messages.getTeamNotFound(teamName))
                     return true
                 }
