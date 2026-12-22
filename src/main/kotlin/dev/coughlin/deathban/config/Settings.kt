@@ -39,12 +39,17 @@ class Settings(
 
     // Mode configuration
     val mode: BanMode =
-        when (config.getString("mode")?.lowercase()) {
-            null, "individual" -> BanMode.INDIVIDUAL
-            "shared" -> BanMode.SHARED
-            else -> {
-                reject("mode must be 'individual' or 'shared'")
-                BanMode.INDIVIDUAL
+        if (config.isConfigurationSection("mode") || config.isList("mode")) {
+            reject("mode must be 'individual' or 'shared'")
+            BanMode.INDIVIDUAL
+        } else {
+            when (config.getString("mode")?.lowercase()) {
+                null, "individual" -> BanMode.INDIVIDUAL
+                "shared" -> BanMode.SHARED
+                else -> {
+                    reject("mode must be 'individual' or 'shared'")
+                    BanMode.INDIVIDUAL
+                }
             }
         }
 
@@ -57,37 +62,33 @@ class Settings(
             }
         }
     val sharedLivesAllowTeams: Boolean = bool(config, "shared-lives.allow-teams", true)
-    val sharedLivesEmptyPoolBan: Duration = duration("shared-lives.empty-pool-ban", config.getString("shared-lives.empty-pool-ban") ?: "1h")
+    val sharedLivesEmptyPoolBan: Duration = duration(config, "shared-lives.empty-pool-ban", "1h")
 
     override val rollingWindowEnabled: Boolean = bool(config, "rolling-window.enabled", true)
-    override val rollingWindowDuration: Duration = duration("rolling-window.duration", config.getString("rolling-window.duration") ?: "24h")
+    override val rollingWindowDuration: Duration = duration(config, "rolling-window.duration", "24h")
     override val maxDeathsInWindow: Int = positive("rolling-window.max-deaths", int(config, "rolling-window.max-deaths", 3))
 
     val banDurations: Map<Int, Duration> = loadBanDurations(config)
 
     override val offenseResetEnabled: Boolean = bool(config, "offense-reset.enabled", true)
-    override val offenseResetPeriod: Duration =
-        duration(
-            "offense-reset.clean-period",
-            config.getString("offense-reset.clean-period") ?: "168h",
-        )
+    override val offenseResetPeriod: Duration = duration(config, "offense-reset.clean-period", "168h")
 
     // getStringList reads one name, not in a list, as no names: every world enabled.
     val enabledWorlds: Set<String> = worlds(config, "enabled-worlds")
     val disabledWorlds: Set<String> = worlds(config, "disabled-worlds")
 
-    val bypassPermission: String = config.getString("bypass-permission") ?: "deathban.bypass"
+    val bypassPermission: String = string(config, "bypass-permission", "deathban.bypass")
 
     // Theme configuration
     // Theme ids are lowercase, and /deathban theme set lowercases what it is given.
-    val themeId: String = config.getString("theme")?.trim()?.lowercase() ?: "default"
+    val themeId: String = string(config, "theme", "default").trim().lowercase()
     val themeSoundsEnabled: Boolean = bool(config, "theme-sounds", true)
     val themeParticlesEnabled: Boolean = bool(config, "theme-particles", true)
 
     /** How long after first joining the server a player's deaths do not count, or null when off. */
     val gracePeriod: Duration? =
         if (bool(config, "grace-period.enabled", false)) {
-            duration("grace-period.duration", config.getString("grace-period.duration") ?: "1h")
+            duration(config, "grace-period.duration", "1h")
         } else {
             null
         }
@@ -136,7 +137,16 @@ class Settings(
                 reject("ban-durations keys must be positive offense levels: '$key'")
                 continue
             }
-            val raw = section.getString(key) ?: "1h"
+            if (section.isConfigurationSection(key) || section.isList(key)) {
+                reject("ban-durations.$key: expected a duration string such as 30m, 24h, or 7d")
+                continue
+            }
+            val raw =
+                section.getString(key)
+                    ?: run {
+                        reject("ban-durations.$key: expected a duration string such as 30m, 24h, or 7d")
+                        continue
+                    }
             try {
                 durations[level] = TimeUtil.parseDuration(raw)
             } catch (e: IllegalArgumentException) {
@@ -226,6 +236,30 @@ class Settings(
     ): Int {
         if (value <= 0) reject("$path must be greater than 0")
         return value
+    }
+
+    private fun string(
+        config: FileConfiguration,
+        path: String,
+        default: String,
+    ): String {
+        if (config.isConfigurationSection(path) || config.isList(path)) {
+            reject("$path must be a string")
+            return default
+        }
+        return config.getString(path) ?: default
+    }
+
+    private fun duration(
+        config: FileConfiguration,
+        path: String,
+        default: String,
+    ): Duration {
+        if (config.isConfigurationSection(path) || config.isList(path)) {
+            reject("$path: expected a duration string such as 30m, 24h, or 7d")
+            return Duration.ofHours(1)
+        }
+        return duration(path, config.getString(path) ?: default)
     }
 
     private fun duration(
