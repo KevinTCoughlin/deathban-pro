@@ -120,4 +120,31 @@ class SharedLifePermissionsTest {
         assertEquals(emptyList(), completer.onTabComplete(player, command, "deathban", arrayOf("lives", "")))
         assertEquals(emptyList(), completer.onTabComplete(player, command, "deathban", arrayOf("team", "")))
     }
+
+    @Test
+    fun `completion hides theme and team join arguments when sender lacks required permissions`() {
+        every { plugin.sharedLivesManager } returns manager
+        every { manager.getAllPools() } returns
+            listOf(
+                SharedLivesPool("global", 1, 2),
+                SharedLivesPool("raiders", 1, 2),
+            )
+        every { plugin.themeManager.getAvailableThemeIds() } returns listOf("default", "halloween")
+        val completer = DeathBanTabCompleter(plugin, mockk(), mockk())
+
+        // No permissions at all: theme subcommands and theme IDs must not be offered.
+        every { player.hasPermission(any<String>()) } returns false
+        assertEquals(emptyList(), completer.onTabComplete(player, command, "deathban", arrayOf("theme", "")))
+        assertEquals(emptyList(), completer.onTabComplete(player, command, "deathban", arrayOf("theme", "preview", "")))
+        assertEquals(emptyList(), completer.onTabComplete(player, command, "deathban", arrayOf("theme", "set", "")))
+
+        // Ordinary player with deathban.use only: theme set IDs require deathban.admin.
+        every { player.hasPermission(any<String>()) } answers { firstArg<String>() == "deathban.use" }
+        assertEquals(emptyList(), completer.onTabComplete(player, command, "deathban", arrayOf("theme", "set", "")))
+        assertEquals(listOf("default", "halloween"), completer.onTabComplete(player, command, "deathban", arrayOf("theme", "preview", "")))
+
+        // Player with deathban.team.manage but without deathban.use: team join IDs require both.
+        every { player.hasPermission(any<String>()) } answers { firstArg<String>() == "deathban.team.manage" }
+        assertEquals(emptyList(), completer.onTabComplete(player, command, "deathban", arrayOf("team", "join", "")))
+    }
 }
