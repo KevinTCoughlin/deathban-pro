@@ -64,6 +64,14 @@ class SharedLifePermissionsTest {
     }
 
     @Test
+    fun `team join rejects global pool id`() {
+        every { manager.getPool(SharedLivesPool.GLOBAL_POOL_ID) } returns SharedLivesPool(SharedLivesPool.GLOBAL_POOL_ID, 10, 20)
+        execute(arrayOf("team", "join", "global"), setOf("deathban.use", "deathban.team.manage"))
+        verify(exactly = 0) { manager.joinPool(any(), any()) }
+        verify(exactly = 1) { messages.getTeamNotFound("global") }
+    }
+
+    @Test
     fun `ordinary player can still read shared life status`() {
         execute(arrayOf("lives"), setOf("deathban.use"))
         verify(exactly = 1) { manager.getPoolForPlayer(playerId) }
