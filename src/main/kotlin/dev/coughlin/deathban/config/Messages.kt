@@ -15,6 +15,7 @@ class Messages(
     private val logger: Logger = Logger.getLogger(Messages::class.java.name),
 ) {
     private var config: YamlConfiguration = load()
+    private var causeNames: Map<String, String> = loadCauseNames(config)
 
     private fun load(): YamlConfiguration =
         try {
@@ -36,6 +37,7 @@ class Messages(
 
     fun reload() {
         config = load()
+        causeNames = loadCauseNames(config)
     }
 
     fun get(path: String): Component = render(config.getString(path) ?: "Missing message: $path")
@@ -88,9 +90,18 @@ class Messages(
      * short form `out_of_world`), or null when it has none. Plain text.
      */
     fun causeName(damageType: String?): String? {
-        val type = damageType ?: return null
-        val name = config.getString("death-causes.names.${type.removePrefix("minecraft:")}") ?: config.getString("death-causes.names.$type")
-        return name?.takeIf { it.isNotBlank() }
+        val type = damageType?.takeIf { it.isNotBlank() } ?: return null
+        return causeNames[DamageTypes.normalize(type)]
+    }
+
+    private fun loadCauseNames(config: YamlConfiguration): Map<String, String> {
+        val section = config.getConfigurationSection("death-causes.names") ?: return emptyMap()
+        val names = linkedMapOf<String, String>()
+        for (key in section.getKeys(false)) {
+            val value = section.getString(key)?.takeIf { it.isNotBlank() } ?: continue
+            names.putIfAbsent(DamageTypes.normalize(key), value)
+        }
+        return names
     }
 
     /** The configured name of a death cause, or the recorded cause in lower case (`fall`, `fire tick`). */

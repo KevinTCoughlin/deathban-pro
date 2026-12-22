@@ -43,4 +43,33 @@ class CauseNamesTest {
         assertEquals("[DeathBan] That death (the void) did not count.", PlainTextComponentSerializer.plainText().serialize(message))
         assertNull(messages("death-causes:\n  ignored: ''\n").getCauseIgnored("x"))
     }
+
+    @Test
+    fun `names match regardless of case or minecraft namespace prefix`() {
+        val file =
+            File(tempDir, "messages.yml").apply {
+                writeText(
+                    """
+                    death-causes:
+                      names:
+                        OUT_OF_WORLD: the void
+                        minecraft:fall: a long drop
+                        MyPack:Spikes: spikes
+                    """.trimIndent() + "\n",
+                )
+            }
+        val messages = Messages(file)
+
+        assertEquals("the void", messages.causeName("minecraft:out_of_world"))
+        assertEquals("the void", messages.causeName("out_of_world"))
+        assertEquals("a long drop", messages.causeName("fall"))
+        assertEquals("a long drop", messages.causeName("Minecraft:FALL"))
+        assertEquals("spikes", messages.causeName("mypack:spikes"))
+        assertNull(messages.causeName("   "))
+
+        file.writeText("death-causes:\n  names:\n    out_of_world: the abyss\n")
+        messages.reload()
+        assertEquals("the abyss", messages.causeName("minecraft:out_of_world"))
+        assertNull(messages.causeName("minecraft:fall"))
+    }
 }
