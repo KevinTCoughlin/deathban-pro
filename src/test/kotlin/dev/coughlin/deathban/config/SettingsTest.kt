@@ -363,6 +363,34 @@ class SettingsTest {
     }
 
     @Test
+    fun `section or list values for string and duration settings are rejected instead of falling back to defaults`() {
+        val shipped = YamlConfiguration.loadConfiguration(javaClass.getResourceAsStream("/config.yml")!!.reader())
+        val cases =
+            listOf(
+                "mode:\n  value: shared\n" to "mode",
+                "ban-durations:\n  1:\n    duration: 2h\n" to "ban-durations.1",
+                "ban-durations:\n  6:\n    duration: 240h\n" to "ban-durations.6",
+                "rolling-window:\n  duration:\n    hours: 12\n" to "rolling-window.duration",
+                "shared-lives:\n  empty-pool-ban:\n    hours: 2\n" to "shared-lives.empty-pool-ban",
+                "offense-reset:\n  clean-period:\n    days: 7\n" to "offense-reset.clean-period",
+                "grace-period:\n  enabled: true\n  duration:\n    hours: 2\n" to "grace-period.duration",
+                "theme:\n  id: halloween\n" to "theme",
+                "theme: [halloween]\n" to "theme",
+                "bypass-permission:\n  node: custom.bypass\n" to "bypass-permission",
+                "bypass-permission: [custom.bypass]\n" to "bypass-permission",
+            )
+        for ((raw, expectedPath) in cases) {
+            val config =
+                YamlConfiguration().apply {
+                    loadFromString(raw)
+                    setDefaults(shipped)
+                }
+            val error = assertThrows<IllegalArgumentException>(raw) { Settings(config) }
+            assertTrue(error.message!!.contains(expectedPath), "Expected '$expectedPath' in: ${error.message}")
+        }
+    }
+
+    @Test
     fun `every invalid value is reported in one error`() {
         val config = YamlConfiguration()
         config.set("mode", "teams")
