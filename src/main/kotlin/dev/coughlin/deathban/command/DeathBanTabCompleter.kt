@@ -44,7 +44,7 @@ class DeathBanTabCompleter(
                 add("theme")
                 if (plugin.sharedLivesManager != null) {
                     add("lives")
-                    if (sender.hasPermission("deathban.team.manage")) add("team")
+                    if (plugin.settings.sharedLivesAllowTeams && sender.hasPermission("deathban.team.manage")) add("team")
                 }
             }
             if (sender.hasPermission("deathban.admin")) {
@@ -95,6 +95,7 @@ class DeathBanTabCompleter(
             "team" ->
                 if (
                     plugin.sharedLivesManager != null &&
+                    plugin.settings.sharedLivesAllowTeams &&
                     sender.hasPermission("deathban.use") &&
                     sender.hasPermission("deathban.team.manage")
                 ) {
@@ -145,6 +146,7 @@ class DeathBanTabCompleter(
             "team" ->
                 if (
                     secondArg.equals("join", ignoreCase = true) &&
+                    plugin.settings.sharedLivesAllowTeams &&
                     sender.hasPermission("deathban.use") &&
                     sender.hasPermission("deathban.team.manage")
                 ) {

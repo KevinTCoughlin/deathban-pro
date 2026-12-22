@@ -105,6 +105,7 @@ class SharedLifePermissionsTest {
             firstArg<String>() == "deathban.use" || firstArg<String>() == "deathban.team.manage"
         }
         every { plugin.sharedLivesManager } returns manager
+        every { plugin.settings.sharedLivesAllowTeams } returns true
         every { manager.getAllPools() } returns
             listOf(
                 SharedLivesPool("global", 1, 2),
@@ -124,6 +125,7 @@ class SharedLifePermissionsTest {
     fun `completion hides privileged shared life actions`() {
         every { player.hasPermission(any<String>()) } answers { firstArg<String>() == "deathban.use" }
         every { plugin.sharedLivesManager } returns manager
+        every { plugin.settings.sharedLivesAllowTeams } returns true
         val completer = DeathBanTabCompleter(plugin, mockk(), mockk())
         assertEquals(emptyList(), completer.onTabComplete(player, command, "deathban", arrayOf("lives", "")))
         assertEquals(emptyList(), completer.onTabComplete(player, command, "deathban", arrayOf("team", "")))
@@ -132,6 +134,7 @@ class SharedLifePermissionsTest {
     @Test
     fun `completion hides theme and team join arguments when sender lacks required permissions`() {
         every { plugin.sharedLivesManager } returns manager
+        every { plugin.settings.sharedLivesAllowTeams } returns true
         every { manager.getAllPools() } returns
             listOf(
                 SharedLivesPool("global", 1, 2),
@@ -153,6 +156,25 @@ class SharedLifePermissionsTest {
 
         // Player with deathban.team.manage but without deathban.use: team join IDs require both.
         every { player.hasPermission(any<String>()) } answers { firstArg<String>() == "deathban.team.manage" }
+        assertEquals(emptyList(), completer.onTabComplete(player, command, "deathban", arrayOf("team", "join", "")))
+    }
+
+    @Test
+    fun `completion omits team commands and arguments when teams are disabled`() {
+        every { player.hasPermission(any<String>()) } returns true
+        every { plugin.sharedLivesManager } returns manager
+        every { plugin.settings.sharedLivesAllowTeams } returns false
+        every { manager.getAllPools() } returns
+            listOf(
+                SharedLivesPool("global", 1, 2),
+                SharedLivesPool("raiders", 1, 2),
+            )
+        val completer = DeathBanTabCompleter(plugin, mockk(), mockk())
+
+        val subcommands = completer.onTabComplete(player, command, "deathban", arrayOf(""))
+        assertTrue(subcommands.contains("lives"))
+        assertFalse(subcommands.contains("team"))
+        assertEquals(emptyList(), completer.onTabComplete(player, command, "deathban", arrayOf("team", "")))
         assertEquals(emptyList(), completer.onTabComplete(player, command, "deathban", arrayOf("team", "join", "")))
     }
 }
