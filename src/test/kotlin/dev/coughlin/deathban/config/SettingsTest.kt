@@ -321,6 +321,20 @@ class SettingsTest {
     }
 
     @Test
+    fun `wrong-typed ban-durations section is rejected instead of silently using defaults`() {
+        val shipped = YamlConfiguration.loadConfiguration(javaClass.getResourceAsStream("/config.yml")!!.reader())
+        for (raw in listOf("ban-durations: 1h\n", "ban-durations: false\n", "ban-durations: [1h, 6h]\n")) {
+            val config =
+                YamlConfiguration().apply {
+                    loadFromString(raw)
+                    setDefaults(shipped)
+                }
+            val error = assertThrows<IllegalArgumentException>(raw) { Settings(config) }
+            assertTrue(error.message!!.contains("ban-durations"), error.message)
+        }
+    }
+
+    @Test
     fun `every invalid value is reported in one error`() {
         val config = YamlConfiguration()
         config.set("mode", "teams")

@@ -280,6 +280,14 @@ class ConfigFuzzTest {
         val INTS = listOf("shared-lives.default-lives", "shared-lives.max-lives", "rolling-window.max-deaths")
         val LISTS = listOf("enabled-worlds", "disabled-worlds")
         val SECTIONS =
-            listOf("shared-lives", "rolling-window", "offense-reset", "grace-period", "discord-webhook", "discord-webhook.events")
+            listOf(
+                "shared-lives",
+                "rolling-window",
+                "offense-reset",
+                "grace-period",
+                "discord-webhook",
+                "discord-webhook.events",
+                "ban-durations",
+            )
     }
 }
