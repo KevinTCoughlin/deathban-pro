@@ -93,6 +93,34 @@ class SettingsTest {
     }
 
     @Test
+    fun `getBanDuration falls back to highest lower level for sparse configs instead of max`() {
+        val sparse =
+            Settings(
+                createMockConfig(
+                    banDurations = mapOf("1" to "1h", "3" to "24h", "5" to "168h"),
+                ),
+            )
+
+        assertEquals(Duration.ofHours(1), sparse.getBanDuration(1))
+        assertEquals(Duration.ofHours(1), sparse.getBanDuration(2))
+        assertEquals(Duration.ofHours(24), sparse.getBanDuration(3))
+        assertEquals(Duration.ofHours(24), sparse.getBanDuration(4))
+        assertEquals(Duration.ofHours(168), sparse.getBanDuration(5))
+        assertEquals(Duration.ofHours(168), sparse.getBanDuration(9))
+
+        val highStart =
+            Settings(
+                createMockConfig(
+                    banDurations = mapOf("2" to "6h", "5" to "168h"),
+                ),
+            )
+        assertEquals(Duration.ofHours(6), highStart.getBanDuration(1))
+        assertEquals(Duration.ofHours(6), highStart.getBanDuration(0))
+        assertEquals(Duration.ofHours(6), highStart.getBanDuration(3))
+        assertEquals(Duration.ofHours(168), highStart.getBanDuration(5))
+    }
+
+    @Test
     fun `getBanDuration uses defaults when no config section`() {
         val config = createMockConfig()
         val settings = Settings(config)

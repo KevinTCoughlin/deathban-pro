@@ -245,7 +245,11 @@ class Settings(
 
     fun getBanDuration(offenseLevel: Int): Duration =
         banDurations[offenseLevel]
-            ?: banDurations[banDurations.keys.maxOrNull() ?: 1]
+            ?: banDurations.keys
+                .filter { it < offenseLevel }
+                .maxOrNull()
+                ?.let(banDurations::get)
+            ?: banDurations.keys.minOrNull()?.let(banDurations::get)
             ?: Duration.ofHours(1)
 
     /**
