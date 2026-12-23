@@ -157,6 +157,14 @@ class SummarizeTests(unittest.TestCase):
         self.assertEqual(summary.unreadable, 1)
         self.assertEqual(summary.passed, 1)
 
+    def test_unsupported_multibyte_encoding_keeps_other_results(self):
+        bad = '<?xml version="1.0" encoding="UTF-32"?><testsuite/>'
+        directory, root = write_tree({"bad.xml": bad, "ok.xml": PASSING})
+        self.addCleanup(directory.cleanup)
+        summary = comment.summarize_directory(root)
+        self.assertEqual(summary.unreadable, 1)
+        self.assertEqual(summary.passed, 1)
+
     def test_hides_untrusted_links_and_caps_failures(self):
         summary = comment.Summary(tests=3, failed=3, files=1)
         summary.failures = [
