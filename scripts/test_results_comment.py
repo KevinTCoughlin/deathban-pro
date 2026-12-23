@@ -200,7 +200,7 @@ def parse_file(path: Path, summary: Summary) -> None:
         return
     try:
         root = ET.fromstring(data)
-    except (ET.ParseError, LookupError):
+    except (ET.ParseError, LookupError, ValueError):
         summary.unreadable += 1
         return
     for case in root.iter("testcase"):
