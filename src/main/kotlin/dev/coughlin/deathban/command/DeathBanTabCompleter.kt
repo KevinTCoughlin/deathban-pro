@@ -44,7 +44,7 @@ class DeathBanTabCompleter(
                 add("theme")
                 if (plugin.sharedLivesManager != null) {
                     add("lives")
-                    if (sender.hasPermission("deathban.team.manage")) add("team")
+                    if (plugin.settings.sharedLivesAllowTeams && sender.hasPermission("deathban.team.manage")) add("team")
                 }
             }
             if (sender.hasPermission("deathban.admin")) {
@@ -95,6 +95,7 @@ class DeathBanTabCompleter(
             "team" ->
                 if (
                     plugin.sharedLivesManager != null &&
+                    plugin.settings.sharedLivesAllowTeams &&
                     sender.hasPermission("deathban.use") &&
                     sender.hasPermission("deathban.team.manage")
                 ) {
@@ -107,10 +108,14 @@ class DeathBanTabCompleter(
                 if (sender.hasPermission("deathban.admin")) listOf("status", "test") else emptyList()
 
             "theme" ->
-                buildList {
-                    add("list")
-                    if (sender.hasPermission("deathban.admin")) add("set")
-                    add("preview")
+                if (!sender.hasPermission("deathban.use")) {
+                    emptyList()
+                } else {
+                    buildList {
+                        add("list")
+                        if (sender.hasPermission("deathban.admin")) add("set")
+                        add("preview")
+                    }
                 }
 
             else -> emptyList()
@@ -124,12 +129,27 @@ class DeathBanTabCompleter(
     ): List<String> =
         when (subcommand.lowercase()) {
             "theme" ->
-                when (secondArg.lowercase()) {
-                    "set", "preview" -> plugin.themeManager.getAvailableThemeIds()
-                    else -> emptyList()
+                if (!sender.hasPermission("deathban.use")) {
+                    emptyList()
+                } else {
+                    when (secondArg.lowercase()) {
+                        "set" ->
+                            if (sender.hasPermission("deathban.admin")) {
+                                plugin.themeManager.getAvailableThemeIds()
+                            } else {
+                                emptyList()
+                            }
+                        "preview" -> plugin.themeManager.getAvailableThemeIds()
+                        else -> emptyList()
+                    }
                 }
             "team" ->
-                if (secondArg.equals("join", ignoreCase = true) && sender.hasPermission("deathban.team.manage")) {
+                if (
+                    secondArg.equals("join", ignoreCase = true) &&
+                    plugin.settings.sharedLivesAllowTeams &&
+                    sender.hasPermission("deathban.use") &&
+                    sender.hasPermission("deathban.team.manage")
+                ) {
                     plugin.sharedLivesManager
                         ?.getAllPools()
                         ?.map { it.id }
