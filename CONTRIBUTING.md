@@ -8,7 +8,7 @@ Thank you for your interest in contributing to DeathBan Pro! This document provi
 
 - JDK 25 (required). Java 21 cannot build or run this version; Minecraft 1.21 servers should use release v1.3.0-alpha.2
 - Gradle 9.9.4 (wrapper included)
-- A Paper 26.3 server for testing (the devcontainer uses build 277)
+- A Paper 26.3 server for testing (the devcontainer uses build 278)
 
 ### Setting Up Development Environment
 
@@ -70,7 +70,7 @@ docs: update README with new commands
 - Write unit tests for new functionality
 - Ensure all tests pass before submitting PR
 - Manual test on a Minecraft server when possible
-- `bash scripts/paper-smoke.sh` boots Paper 26.3 build 277 with the built jar and checks that the plugin enables. CI runs the same script, and runs it again on Paper 26.4 build 62, which Paper marks ALPHA. To do that locally: `PAPER_VERSION=26.4 PAPER_BUILD=62 bash scripts/paper-smoke.sh`.
+- `bash scripts/paper-smoke.sh` boots Paper 26.3 build 278 with the built jar and checks that the plugin enables. CI runs the same script, and runs it again on Paper 26.4 build 62, which Paper marks ALPHA. To do that locally: `PAPER_VERSION=26.4 PAPER_BUILD=62 bash scripts/paper-smoke.sh`.
 - `bash scripts/e2e/run.sh` (Java 25 and Node.js) boots the same Paper build and joins it with a headless protocol client. It checks what the client is sent: the death-ban title and its timings, the kick, the login denial while banned, the return title and message, a MiniMessage value in messages.yml, how a bad config.yml is refused on reload and at startup, that a new player's death in the grace period does not ban, death-cause rules (a `/kill` death of an ignored cause does not ban, an unknown damage type is refused on reload, and a fall bans for its rule's length), and the plugin API through a test plugin it installs from `build/libs/e2e/DeathBanApiProbe.jar` (`./gradlew build` makes it): the API's events, a query and a pardon through the API, and a ban the test plugin cancels. It uses ports 25567 and 25587 (`E2E_PORT`, `RCON_PORT`). CI runs it on every pull request. It does not show how the vanilla client draws any of this.
 
 ## Submitting Changes
