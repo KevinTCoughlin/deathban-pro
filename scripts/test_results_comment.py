@@ -203,18 +203,19 @@ def parse_file(path: Path, summary: Summary) -> None:
     except (ET.ParseError, LookupError, ValueError):
         summary.unreadable += 1
         return
-    for case in root.iter("testcase"):
+    namespace = root.tag[: root.tag.rfind("}") + 1]
+    for case in root.iter(namespace + "testcase"):
         if summary.tests >= MAX_CASES:
             summary.truncated = True
             return
-        record_case(case, summary)
+        record_case(case, summary, namespace)
 
 
-def record_case(case: ET.Element, summary: Summary) -> None:
+def record_case(case: ET.Element, summary: Summary, namespace: str = "") -> None:
     summary.tests += 1
-    failure = case.find("failure")
-    error = case.find("error")
-    skipped = case.find("skipped")
+    failure = case.find(namespace + "failure")
+    error = case.find(namespace + "error")
+    skipped = case.find(namespace + "skipped")
     if failure is not None:
         summary.failed += 1
         remember(case, failure, "failure", summary)

@@ -125,6 +125,16 @@ class SummarizeTests(unittest.TestCase):
         self.assertIn("`abcdef123456`", text)
         self.assertIn("updated in place when CI finishes", text)
 
+    def test_default_namespace_preserves_case_outcomes(self):
+        xml = MIXED.replace("<testsuite ", '<testsuite xmlns="urn:junit" ')
+        directory, root = write_tree({"mixed.xml": xml})
+        self.addCleanup(directory.cleanup)
+        summary = comment.summarize_directory(root)
+        self.assertEqual(
+            (summary.passed, summary.failed, summary.errors, summary.skipped),
+            (1, 1, 1, 1),
+        )
+
     def test_nested_suite_counts_each_case_once(self):
         directory, root = write_tree({"suite.xml": NESTED})
         self.addCleanup(directory.cleanup)
