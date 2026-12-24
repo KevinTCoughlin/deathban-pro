@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Paper 26.3 smoke, end-to-end, and devcontainer servers use stable build 278. Compile and unit tests use Paper API `26.3.build.278-stable`. The Paper 26.4 alpha smoke lane stays on build 62.
+
 ### Added
 
 - Discord webhook notifications (`discord-webhook` in config.yml, off by default) for bans, ban expiry, pardons, and shared-lives changes, each of which can be turned off. The text is the new `discord` section of messages.yml. Names are escaped and mentions are off, so a message cannot ping anyone. Posting runs on a background thread with a 100-message queue that drops and counts overflow, one message every 2 seconds at most, Discord's 429 `retry_after` honored, and a 10-second timeout per request. Only https Discord webhook URLs are accepted, and the token never appears in logs, not even in a config.yml YAML error that quotes the url line. `/deathban webhook [status|test]` shows the masked URL and counters, or posts a test message.

@@ -30,7 +30,7 @@ Hardcore-style death penalties for Minecraft servers. When players die, they rec
 This build requires **Java 25** and **Paper 26.3**.
 
 - Compile and runtime JDK: 25. Gradle uses `JavaLanguageVersion.of(25)`, and Kotlin uses `jvmToolchain(25)` with `jvmTarget` `JVM_25`.
-- Server: Paper 26.3. The compile and test API is Paper API `26.3.build.277-stable`. `plugin.yml` sets `api-version: '26.3'`.
+- Server: Paper 26.3. The compile and test API is Paper API `26.3.build.278-stable`. `plugin.yml` sets `api-version: '26.3'`.
 - Paper 26.4 is not a supported target yet: Paper marks every 26.4 build ALPHA. CI does boot the same jar on Paper 26.4 build 62 and checks that the plugin enables, so the move should need no plugin change. A real 26.4 client joining and being death-banned has not been tested.
 - Java 21 and Minecraft 1.21 servers should stay on the previous release, [v1.3.0-alpha.2](https://github.com/KevinTCoughlin/deathban-pro/releases/tag/v1.3.0-alpha.2). The JAR is a multi-release archive: on Java 21 the root main class logs that requirement and disables the plugin; Java 25 loads the real plugin from `META-INF/versions/25`.
 

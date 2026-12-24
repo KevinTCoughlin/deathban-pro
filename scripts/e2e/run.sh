@@ -7,7 +7,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PAPER_VERSION="${PAPER_VERSION:-26.3}"
-PAPER_BUILD="${PAPER_BUILD:-277}"
+PAPER_BUILD="${PAPER_BUILD:-278}"
 USER_AGENT="${PAPER_USER_AGENT:-deathban-pro-e2e/2.1 (https://github.com/KevinTCoughlin/deathban-pro)}"
 STARTUP_TIMEOUT="${PAPER_SMOKE_TIMEOUT:-180}"
 # Not 25565 and 25575: a real server on this machine may own them. The test
