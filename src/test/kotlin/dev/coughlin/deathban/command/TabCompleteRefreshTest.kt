@@ -9,11 +9,14 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import org.bukkit.Bukkit
+import org.bukkit.OfflinePlayer
 import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.UUID
+import kotlin.test.assertEquals
 
 /** The stored-name cache behind `/deathban reset <player>` tab completion. */
 class TabCompleteRefreshTest {
@@ -56,5 +59,44 @@ class TabCompleteRefreshTest {
         clock += 2_000_000_000L
         complete(completer)
         refreshes(2)
+    }
+
+    @Test
+    fun `offline stored player whose name prefixes an online player is still suggested without duplicates`() {
+        val onlinePlayer = mockk<Player>(relaxed = true) { every { name } returns "Alexander" }
+        val alexId = UUID.randomUUID()
+        val alexDuplicateId = UUID.randomUUID()
+        val alexanderId = UUID.randomUUID()
+        val alexOffline = mockk<OfflinePlayer>(relaxed = true) { every { name } returns "Alex" }
+        val alexDuplicateOffline = mockk<OfflinePlayer>(relaxed = true) { every { name } returns "Alex" }
+        val alexanderOffline = mockk<OfflinePlayer>(relaxed = true) { every { name } returns "alexander" }
+
+        every { Bukkit.getOnlinePlayers() } returns listOf(onlinePlayer)
+        every { Bukkit.getPlayer(any<String>()) } answers {
+            val prefix = firstArg<String>()
+            listOf(onlinePlayer).firstOrNull { it.name.startsWith(prefix, ignoreCase = true) }
+        }
+        every { Bukkit.getOfflinePlayer(alexId) } returns alexOffline
+        every { Bukkit.getOfflinePlayer(alexDuplicateId) } returns alexDuplicateOffline
+        every { Bukkit.getOfflinePlayer(alexanderId) } returns alexanderOffline
+
+        val dataManager =
+            mockk<PlayerDataManager>(relaxed = true) {
+                every { getAllStoredPlayers() } returns listOf(alexId, alexDuplicateId, alexanderId)
+            }
+        every { plugin.server.scheduler.runTaskAsynchronously(plugin, any<Runnable>()) } answers {
+            secondArg<Runnable>().run()
+            mockk(relaxed = true)
+        }
+        every { plugin.server.scheduler.runTask(plugin, any<Runnable>()) } answers {
+            secondArg<Runnable>().run()
+            mockk(relaxed = true)
+        }
+
+        val completer = DeathBanTabCompleter(plugin, dataManager, mockk<BanManager>(relaxed = true)) { clock }
+        for (subcommand in listOf("check", "reset", "history")) {
+            val suggestions = completer.onTabComplete(sender, mockk(), "deathban", arrayOf(subcommand, "Al"))
+            assertEquals(listOf("Alexander", "Alex"), suggestions, "subcommand=$subcommand")
+        }
     }
 }
