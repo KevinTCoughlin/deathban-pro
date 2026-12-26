@@ -63,14 +63,14 @@ class DeathBanTabCompleter(
         when (subcommand.lowercase()) {
             "check" ->
                 if (sender.hasPermission("deathban.check.others")) {
-                    (getOnlinePlayerNames() + getStoredPlayerNames()).distinct()
+                    getKnownPlayerNames()
                 } else {
                     emptyList()
                 }
 
             "reset", "history" ->
                 if (sender.hasPermission("deathban.admin")) {
-                    getOnlinePlayerNames() + getStoredPlayerNames()
+                    getKnownPlayerNames()
                 } else {
                     emptyList()
                 }
@@ -161,6 +161,12 @@ class DeathBanTabCompleter(
             else -> emptyList()
         }
 
+    private fun getKnownPlayerNames(): List<String> {
+        val online = getOnlinePlayerNames()
+        val seen = online.mapTo(HashSet()) { it.lowercase() }
+        return online + getStoredPlayerNames().filter { seen.add(it.lowercase()) }
+    }
+
     private fun getOnlinePlayerNames(): List<String> = Bukkit.getOnlinePlayers().map { it.name }
 
     /**
@@ -169,7 +175,7 @@ class DeathBanTabCompleter(
      */
     private fun getStoredPlayerNames(): List<String> {
         refreshCacheIfStale()
-        return cachedStoredNames.filter { name -> Bukkit.getPlayer(name) == null }
+        return cachedStoredNames
     }
 
     /**
