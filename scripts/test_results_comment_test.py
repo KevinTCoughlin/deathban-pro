@@ -135,6 +135,18 @@ class SummarizeTests(unittest.TestCase):
             (1, 1, 1, 1),
         )
 
+    def test_nested_suite_with_own_namespace(self):
+        xml = (
+            '<testsuites><testsuite xmlns="urn:junit">'
+            '<testcase name="broken"><failure message="boom"/></testcase>'
+            '</testsuite></testsuites>'
+        )
+        directory, root = write_tree({"suite.xml": xml})
+        self.addCleanup(directory.cleanup)
+        summary = comment.summarize_directory(root)
+        self.assertEqual((summary.tests, summary.failed), (1, 1))
+        self.assertEqual(summary.failures[0].message, "boom")
+
     def test_nested_suite_counts_each_case_once(self):
         directory, root = write_tree({"suite.xml": NESTED})
         self.addCleanup(directory.cleanup)
