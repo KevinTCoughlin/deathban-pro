@@ -147,6 +147,32 @@ class SummarizeTests(unittest.TestCase):
         self.assertEqual((summary.tests, summary.failed), (1, 1))
         self.assertEqual(summary.failures[0].message, "boom")
 
+    def test_outcome_element_with_own_namespace(self):
+        xml = (
+            '<testsuite>'
+            '<testcase name="fails"><failure xmlns="urn:junit" message="boom"/></testcase>'
+            '<testcase name="errors"><error xmlns="urn:junit" message="kaboom"/></testcase>'
+            '<testcase name="skips"><skipped xmlns="urn:junit"/></testcase>'
+            '<testcase xmlns="urn:junit" name="unqualified_fail">'
+            '<failure xmlns="" message="oops"/></testcase>'
+            '</testsuite>'
+        )
+        directory, root = write_tree({"suite.xml": xml})
+        self.addCleanup(directory.cleanup)
+        summary = comment.summarize_directory(root)
+        self.assertEqual(
+            (summary.tests, summary.passed, summary.failed, summary.errors, summary.skipped),
+            (4, 0, 2, 1, 1),
+        )
+        self.assertEqual(
+            [(item.name, item.kind, item.message) for item in summary.failures],
+            [
+                ("errors", "error", "kaboom"),
+                ("fails", "failure", "boom"),
+                ("unqualified_fail", "failure", "oops"),
+            ],
+        )
+
     def test_nested_suite_counts_each_case_once(self):
         directory, root = write_tree({"suite.xml": NESTED})
         self.addCleanup(directory.cleanup)
