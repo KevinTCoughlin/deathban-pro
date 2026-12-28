@@ -147,4 +147,22 @@ class MessagesTest {
         assertTrue(kick.contains("shared lives pool is empty"), kick)
         assertFalse(kick.contains("Offense Level"), kick)
     }
+
+    @Test
+    fun `editedKickMessage uses the ban duration rather than remaining wall-clock time`() {
+        val file = File(tempDir, "messages.yml")
+        file.writeText(
+            javaClass
+                .getResource("/messages.yml")!!
+                .readText()
+                .replace("&7You have been temporarily banned for dying.", "&7Custom kick text."),
+        )
+        val messages = Messages(file)
+        val start = Instant.now().minusSeconds(1)
+        val ban = BanRecord(start, start.plus(Duration.ofHours(1)), 1, deathCause = "FALL")
+
+        val kick = plain.serialize(messages.editedKickMessage(ban)!!)
+        assertTrue(kick.contains("Duration: 1h"), kick)
+        assertFalse(kick.contains("59m"), kick)
+    }
 }
