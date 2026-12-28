@@ -213,11 +213,21 @@ def parse_file(path: Path, summary: Summary) -> None:
         record_case(case, summary, namespace + separator)
 
 
+def find_outcome(case: ET.Element, name: str, namespace: str = "") -> ET.Element | None:
+    exact = case.find(namespace + name)
+    if exact is not None:
+        return exact
+    for child in case:
+        if child.tag.rpartition("}")[2] == name:
+            return child
+    return None
+
+
 def record_case(case: ET.Element, summary: Summary, namespace: str = "") -> None:
     summary.tests += 1
-    failure = case.find(namespace + "failure")
-    error = case.find(namespace + "error")
-    skipped = case.find(namespace + "skipped")
+    failure = find_outcome(case, "failure", namespace)
+    error = find_outcome(case, "error", namespace)
+    skipped = find_outcome(case, "skipped", namespace)
     if failure is not None:
         summary.failed += 1
         remember(case, failure, "failure", summary)
