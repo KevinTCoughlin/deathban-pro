@@ -355,7 +355,8 @@ def choose_pull_request(pulls: list[dict], head_sha: str | None) -> int | None:
     opened = [pull for pull in pulls if pull.get("state") == "open"]
     if head_sha:
         opened = [
-            pull for pull in opened if ((pull.get("head") or {}).get("sha")) == head_sha
+            pull for pull in opened
+            if ((pull.get("head") or {}).get("sha") or "").lower() == head_sha.lower()
         ]
     if not opened:
         return None
