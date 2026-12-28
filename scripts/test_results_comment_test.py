@@ -278,6 +278,11 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(created["action"], "created")
         self.assertEqual(len(fresh.comments), 1)
 
+    def test_choose_pull_request_matches_uppercase_head_sha(self):
+        sha = "abcdef01" * 5
+        pulls = [{"number": 7, "state": "open", "head": {"sha": sha}}]
+        self.assertEqual(comment.choose_pull_request(pulls, sha.upper()), 7)
+
     def test_choose_pull_request_prefers_open_main(self):
         pulls = [
             {"number": 4, "state": "closed", "base": {"ref": "main"}, "head": {"sha": "abc"}},
