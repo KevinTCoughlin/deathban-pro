@@ -71,7 +71,15 @@ class Messages(
         edited("ban.subtitle")?.let { render(it, arrayOf("duration" to TimeUtil.formatDuration(duration))) }
 
     /** The kick message from messages.yml, or null to use the theme's. */
-    fun editedKickMessage(ban: BanRecord): Component? = edited("ban.kick-message")?.let { getKickMessage(ban) }
+    fun editedKickMessage(ban: BanRecord): Component? =
+        edited("ban.kick-message")?.let {
+            get(
+                "ban.kick-message",
+                "duration" to TimeUtil.formatDuration(Duration.between(ban.startTime, ban.endTime)),
+                "offense_level" to ban.offenseLevel,
+                "return_time" to TimeUtil.formatInstant(ban.endTime),
+            )
+        }
 
     /** The shared-lives kick message from messages.yml, or null to use the theme's. */
     fun editedSharedLivesKickMessage(
