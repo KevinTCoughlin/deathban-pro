@@ -56,15 +56,77 @@ class UpdateChecker(
         latest: String,
         current: String,
     ): Boolean {
-        val latestParts = latest.split(".").map { it.toIntOrNull() ?: 0 }
-        val currentParts = current.split(".").map { it.toIntOrNull() ?: 0 }
+        val latestVersion = parseVersion(latest) ?: return false
+        val currentVersion = parseVersion(current) ?: return false
+        return compareVersions(latestVersion, currentVersion) > 0
+    }
 
-        for (i in 0 until maxOf(latestParts.size, currentParts.size)) {
-            val l = latestParts.getOrElse(i) { 0 }
-            val c = currentParts.getOrElse(i) { 0 }
-            if (l > c) return true
-            if (l < c) return false
+    private data class ParsedVersion(
+        val core: List<Int>,
+        val prerelease: List<String>,
+    )
+
+    private fun parseVersion(raw: String): ParsedVersion? {
+        val withoutBuild = raw.trim().substringBefore('+')
+        if (withoutBuild.isEmpty()) return null
+        val coreText = withoutBuild.substringBefore('-')
+        val hasPre = '-' in withoutBuild
+        val core =
+            coreText.split('.').map { part ->
+                part.toIntOrNull()?.takeIf { it >= 0 } ?: return null
+            }
+        val prerelease =
+            if (!hasPre) {
+                emptyList()
+            } else {
+                val ids = withoutBuild.substringAfter('-').split('.')
+                if (ids.any { it.isEmpty() }) return null
+                ids
+            }
+        return ParsedVersion(core, prerelease)
+    }
+
+    private fun compareVersions(
+        left: ParsedVersion,
+        right: ParsedVersion,
+    ): Int {
+        for (i in 0 until maxOf(left.core.size, right.core.size)) {
+            val l = left.core.getOrElse(i) { 0 }
+            val r = right.core.getOrElse(i) { 0 }
+            if (l != r) return l.compareTo(r)
         }
-        return false
+        val leftPre = left.prerelease
+        val rightPre = right.prerelease
+        if (leftPre.isEmpty() && rightPre.isEmpty()) return 0
+        if (leftPre.isEmpty()) return 1
+        if (rightPre.isEmpty()) return -1
+        for (i in 0 until minOf(leftPre.size, rightPre.size)) {
+            val cmp = compareIdentifier(leftPre[i], rightPre[i])
+            if (cmp != 0) return cmp
+        }
+        return leftPre.size.compareTo(rightPre.size)
+    }
+
+    private fun compareIdentifier(
+        left: String,
+        right: String,
+    ): Int {
+        val leftNumeric = left.all { it in '0'..'9' }
+        val rightNumeric = right.all { it in '0'..'9' }
+        return when {
+            leftNumeric && rightNumeric -> compareNumericStrings(left, right)
+            leftNumeric -> -1
+            rightNumeric -> 1
+            else -> left.compareTo(right)
+        }
+    }
+
+    private fun compareNumericStrings(
+        left: String,
+        right: String,
+    ): Int {
+        val l = left.trimStart('0').ifEmpty { "0" }
+        val r = right.trimStart('0').ifEmpty { "0" }
+        return if (l.length != r.length) l.length.compareTo(r.length) else l.compareTo(r)
     }
 }
