@@ -87,7 +87,7 @@ def rewrite_relative_links(markdown: str, github_repo: str, branch: str = "main"
 
     def _replace(match: re.Match[str]) -> str:
         label = match.group(1)
-        target = match.group(2).lstrip("./")
+        target = re.sub(r"^(?:\./)+", "", match.group(2))
         return f"[{label}]({base}{target})"
 
     return RELATIVE_LINK_RE.sub(_replace, markdown)
