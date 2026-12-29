@@ -275,6 +275,23 @@ class PublishRegistriesTest(unittest.TestCase):
         )
         self.assertEqual(rc_required, 1)
 
+    def test_rewrite_relative_links_preserves_dotfiles(self) -> None:
+        markdown = (
+            "See [CI](.github/workflows/ci.yml), "
+            "[workflow](./.github/workflows/release.yml), "
+            "[dotfile](.editorconfig), and [guide](./docs/API.md).\n"
+        )
+        rewritten = publish_registries.rewrite_relative_links(
+            markdown, "KevinTCoughlin/deathban-pro"
+        )
+        self.assertEqual(
+            rewritten,
+            "See [CI](https://github.com/KevinTCoughlin/deathban-pro/blob/main/.github/workflows/ci.yml), "
+            "[workflow](https://github.com/KevinTCoughlin/deathban-pro/blob/main/.github/workflows/release.yml), "
+            "[dotfile](https://github.com/KevinTCoughlin/deathban-pro/blob/main/.editorconfig), "
+            "and [guide](https://github.com/KevinTCoughlin/deathban-pro/blob/main/docs/API.md).\n",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
