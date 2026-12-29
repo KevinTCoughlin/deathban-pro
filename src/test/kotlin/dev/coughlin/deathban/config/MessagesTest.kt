@@ -165,4 +165,28 @@ class MessagesTest {
         assertTrue(kick.contains("Duration: 1h"), kick)
         assertFalse(kick.contains("59m"), kick)
     }
+
+    @Test
+    fun `placeholder literals inside replacement values are not expanded again`() {
+        val messages =
+            messages(
+                "history:\n  entry: \"cause={cause} duration={duration} pool={pool} actor={actor}\"\n" +
+                    "commands:\n  check-other: \"{player}: {offense_level} ({deaths}/{max})\"\n",
+            )
+
+        val history =
+            plain.serialize(
+                messages.get(
+                    "history.entry",
+                    "cause" to "{actor}",
+                    "duration" to "1h",
+                    "pool" to "global",
+                    "actor" to "Admin",
+                ),
+            )
+        assertEquals("cause={actor} duration=1h pool=global actor=Admin", history)
+
+        val check = plain.serialize(messages.getCheckOther("{deaths}", 1, 2, 3))
+        assertTrue(check.contains("{deaths}: 1 (2/3)"), check)
+    }
 }
