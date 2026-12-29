@@ -9,6 +9,7 @@ import org.bukkit.configuration.file.YamlConfiguration
 import java.io.File
 import java.time.Duration
 import java.util.logging.Logger
+import java.util.regex.Pattern
 
 class Messages(
     private val file: File,
@@ -277,22 +278,24 @@ class Messages(
         raw: String,
         replacements: Array<out Pair<String, Any>> = emptyArray(),
     ): Component {
-        var rendered = ColorUtil.component(raw)
+        val rendered = ColorUtil.component(raw)
+        if (replacements.isEmpty()) return rendered
+        val values = linkedMapOf<String, Component>()
         for ((key, value) in replacements) {
             val replacement =
                 when (value) {
                     is Component -> value
                     else -> Component.text(value.toString())
                 }
-            rendered =
-                rendered.replaceText(
-                    TextReplacementConfig
-                        .builder()
-                        .matchLiteral("{$key}")
-                        .replacement(replacement)
-                        .build(),
-                )
+            values.putIfAbsent("{$key}", replacement)
         }
-        return rendered
+        val pattern = Pattern.compile(values.keys.joinToString("|") { Pattern.quote(it) })
+        return rendered.replaceText(
+            TextReplacementConfig
+                .builder()
+                .match(pattern)
+                .replacement { result, _ -> values.getValue(result.group()) }
+                .build(),
+        )
     }
 }
