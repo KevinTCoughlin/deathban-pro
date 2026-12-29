@@ -276,6 +276,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and guidelines, or 
 
 See [CHANGELOG.md](CHANGELOG.md) for version history.
 
+## Related Projects
+
+- **[MC Dad Server](https://github.com/KevinTCoughlin/mc-dad-server)** ([landing page](https://kevintcoughlin.com/mc-dad-server/)) — Two-minute Paper 26.3 + Java 25 installer and container image with Geyser + Floodgate Bedrock cross-play, Parkour courses, and daily backups.
+- **[minecraft-server](https://github.com/KevinTCoughlin/minecraft-server)** — Config-driven PaperMC 26.3 server setup with custom Kotlin plugins, rootless Podman Quadlet deployment, and VPS hardening scripts.
+
 ## License
 
 MIT License - see [LICENSE](LICENSE) for details.
