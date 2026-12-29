@@ -1,0 +1,109 @@
+name: Publish to Hangar and Modrinth
+
+on:
+  release:
+    types: [published]
+  # release.yml publishes releases with GITHUB_TOKEN, which suppresses the
+  # downstream `release` event. Running after Release completes covers tag and
+  # workflow_dispatch releases automatically.
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g., v2.1.0-alpha.6); empty uses newest release'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-registries-${{ github.event.inputs.tag || github.event.release.tag_name || 'latest' }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish JAR to Hangar and Modrinth
+    runs-on: ubuntu-24.04
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test registry publisher
+        run: bash scripts/test-publish-registries.sh
+
+      - name: Resolve release and download JAR
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_ID: ${{ github.event.release.id }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          mkdir -p build/publish
+          if [ "$EVENT_NAME" = "release" ] && [ -n "$RELEASE_ID" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > build/publish/release.json
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
+            NORMALIZED_TAG="v${INPUT_TAG#v}"
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$NORMALIZED_TAG" > build/publish/release.json
+          else
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=10" \
+              --jq '[.[] | select(.draft == false)][0]' > build/publish/release.json
+          fi
+
+          TAG=$(jq -r '.tag_name // empty' build/publish/release.json)
+          DRAFT=$(jq -r '.draft // true' build/publish/release.json)
+          if [ -z "$TAG" ] || [ "$DRAFT" = "true" ]; then
+            echo "No published GitHub release found." >&2
+            exit 1
+          fi
+
+          VERSION="${TAG#v}"
+          VERSION_METADATA=$(bash scripts/validate-release-version.sh "$VERSION")
+          jq -r '.body // ""' build/publish/release.json > build/publish/NOTES.md
+
+          gh release download "$TAG" \
+            --pattern "DeathBanPro-${VERSION}.jar" \
+            --dir build/publish \
+            --repo "$GITHUB_REPOSITORY"
+
+          JAR_PATH="build/publish/DeathBanPro-${VERSION}.jar"
+          if [ ! -f "$JAR_PATH" ]; then
+            echo "Expected release asset not found: $JAR_PATH" >&2
+            exit 1
+          fi
+
+          {
+            echo "TAG=$TAG"
+            echo "VERSION=$VERSION"
+            echo "JAR_PATH=$JAR_PATH"
+            echo "$VERSION_METADATA"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Publish to Hangar and Modrinth
+        env:
+          PLUGIN_JAR: ${{ steps.release.outputs.JAR_PATH }}
+          PLUGIN_VERSION: ${{ steps.release.outputs.VERSION }}
+          PLUGIN_NAME: DeathBan Pro
+          IS_PRERELEASE: ${{ steps.release.outputs.IS_PRERELEASE }}
+          CHANGELOG_FILE: build/publish/NOTES.md
+          GITHUB_REPO: ${{ github.repository }}
+          GAME_VERSIONS: '26.3'
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_SLUG: ${{ vars.MODRINTH_SLUG || 'deathban-pro' }}
+          MODRINTH_LOADERS: paper
+          OPTIONAL_MODRINTH_DEPS: lKEzGugV
+          HANGAR_API_TOKEN: ${{ secrets.HANGAR_API_TOKEN }}
+          HANGAR_SLUG: ${{ vars.HANGAR_SLUG || 'deathban-pro' }}
+          HANGAR_PRERELEASE_CHANNEL: ${{ vars.HANGAR_PRERELEASE_CHANNEL || 'Snapshot' }}
+          OPTIONAL_HANGAR_DEPS: 'PlaceholderAPI:1289'
+          REQUIRE_SECRETS: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+        run: python3 scripts/publish_registries.py
