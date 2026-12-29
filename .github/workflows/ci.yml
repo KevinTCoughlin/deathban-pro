@@ -78,6 +78,9 @@ jobs:
       - name: Test JUnit comment summary
         run: bash scripts/test-test-results-comment.sh
 
+      - name: Test registry publisher
+        run: bash scripts/test-publish-registries.sh
+
       - name: Build
         run: ./gradlew build --no-daemon
 
