@@ -292,6 +292,24 @@ class PublishRegistriesTest(unittest.TestCase):
             "and [guide](https://github.com/KevinTCoughlin/deathban-pro/blob/main/docs/API.md).\n",
         )
 
+    def test_rewrite_relative_links_preserves_mixed_case_schemes(self) -> None:
+        markdown = (
+            "See [HTTPS](HTTPS://example.com/docs), "
+            "[Http](Http://example.com), "
+            "[mail](MAILTO:ops@example.com), "
+            "and [guide](docs/API.md).\n"
+        )
+        rewritten = publish_registries.rewrite_relative_links(
+            markdown, "KevinTCoughlin/deathban-pro"
+        )
+        self.assertEqual(
+            rewritten,
+            "See [HTTPS](HTTPS://example.com/docs), "
+            "[Http](Http://example.com), "
+            "[mail](MAILTO:ops@example.com), "
+            "and [guide](https://github.com/KevinTCoughlin/deathban-pro/blob/main/docs/API.md).\n",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
