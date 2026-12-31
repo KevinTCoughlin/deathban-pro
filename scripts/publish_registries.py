@@ -34,7 +34,7 @@ HTTP_TIMEOUT_SECONDS = 60
 # Matches Markdown links [label](target) while skipping images ![alt](...)
 # and targets that already have a scheme, root path, or anchor.
 RELATIVE_LINK_RE = re.compile(
-    r"(?<!!)\[([^\]]+)\]\((?!https?://|mailto:|#|/)([^)\s]+)\)"
+    r"(?<!!)\[([^\]]+)\]\((?!(?i:https?://|mailto:)|#|/)([^)\s]+)\)"
 )
 
 
